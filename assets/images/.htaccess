@@ -1,0 +1,11 @@
+# Bloquea el acceso directo a imágenes sensibles (p. ej. el QR de pago).
+# El plugin sirve estas imágenes vía PHP con validación de nonce.
+<Files "qr-de-una.png">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order Allow,Deny
+    Deny from all
+  </IfModule>
+</Files>

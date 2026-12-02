@@ -140,7 +140,7 @@ class Arriendo_Facil_Plans {
 					'services' => array( 'agua', 'luz' ),
 				),
 				'basic' => array(
-					'label'    => __( 'Básico', 'arriendo-facil' ),
+					'label'    => __( 'Profesional', 'arriendo-facil' ),
 					'tagline'  => __( 'Para administrar con orden', 'arriendo-facil' ),
 					'price'    => 20,
 					'limits'   => array(

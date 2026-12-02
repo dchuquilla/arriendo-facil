@@ -42,6 +42,9 @@ class Arriendo_Facil_Plan_Billing {
 		add_action( 'admin_post_' . self::WA_ACTION, array( $this, 'redirect_to_whatsapp' ) );
 		add_action( 'wp_ajax_af_plan_renew', array( $this, 'ajax_renew' ) );
 		add_action( 'wp_ajax_af_plan_save_whatsapp', array( $this, 'ajax_save_whatsapp' ) );
+
+		add_action( 'admin_post_nopriv_af_enterprise_demo_wa', array( $this, 'redirect_enterprise_demo' ) );
+		add_action( 'admin_post_nopriv_af_payment_proof_wa', array( $this, 'redirect_payment_proof_wa' ) );
 	}
 
 	/* ------------------------------------------------------------------
@@ -835,5 +838,109 @@ class Arriendo_Facil_Plan_Billing {
 			'can_renew' => $snap['days'] <= self::admin_window_days(),
 			'expires'   => $snap['expires'],
 		);
+	}
+
+	/* ------------------------------------------------------------------
+	 * Acciones públicas (sin login) para WhatsApp
+	 * ------------------------------------------------------------------ */
+
+	/**
+	 * Redirect a prospective Empresarial customer to WhatsApp to request a demo.
+	 * Public endpoint (nopriv): nonce must be valid, IP-rate-limited.
+	 */
+	public function redirect_enterprise_demo() {
+		$nonce = isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, 'af_enterprise_demo_wa' ) ) {
+			wp_die( esc_html__( 'El enlace caducó. Vuelve a la página e inténtalo de nuevo.', 'arriendo-facil' ), 403 );
+		}
+
+		$ip    = $this->public_client_ip();
+		$key   = 'af_wa_demo_' . md5( $ip );
+		$count = (int) get_transient( $key );
+		if ( $count >= 5 ) {
+			wp_die( esc_html__( 'Demasiados intentos. Espera un momento e inténtalo de nuevo.', 'arriendo-facil' ), 429 );
+		}
+		set_transient( $key, $count + 1, HOUR_IN_SECONDS );
+
+		$number = self::whatsapp_number();
+		if ( strlen( $number ) < 8 ) {
+			wp_safe_redirect( home_url( '/contacto/' ) );
+			exit;
+		}
+
+		$text = __( 'Hola, me interesa el Plan Empresarial de ArriendoFácil. Me gustaría obtener más información y agendar una demo.', 'arriendo-facil' );
+
+		nocache_headers();
+		header( 'Referrer-Policy: no-referrer' );
+		wp_redirect( 'https://wa.me/' . $number . '?text=' . rawurlencode( $text ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- fixed host, digits-only number.
+		exit;
+	}
+
+	/**
+	 * Redirect a new Profesional registrant to WhatsApp to send their payment proof.
+	 * Public endpoint (nopriv): nonce must be valid, IP-rate-limited.
+	 */
+	public function redirect_payment_proof_wa() {
+		$nonce = isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, 'af_payment_proof_wa' ) ) {
+			wp_die( esc_html__( 'El enlace caducó. Vuelve a la página e inténtalo de nuevo.', 'arriendo-facil' ), 403 );
+		}
+
+		$ip    = $this->public_client_ip();
+		$key   = 'af_wa_proof_' . md5( $ip );
+		$count = (int) get_transient( $key );
+		if ( $count >= 10 ) {
+			wp_die( esc_html__( 'Demasiados intentos. Espera un momento e inténtalo de nuevo.', 'arriendo-facil' ), 429 );
+		}
+		set_transient( $key, $count + 1, HOUR_IN_SECONDS );
+
+		$number = self::whatsapp_number();
+		if ( strlen( $number ) < 8 ) {
+			wp_safe_redirect( home_url( '/contacto/' ) );
+			exit;
+		}
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- nonce already verified above.
+		$name  = isset( $_GET['name'] ) ? sanitize_text_field( wp_unslash( $_GET['name'] ) ) : '';
+		$email = isset( $_GET['email'] ) ? sanitize_email( wp_unslash( $_GET['email'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		$defs      = Arriendo_Facil_Plans::definitions();
+		$plan_def  = $defs['basic'] ?? null;
+		$plan_name = $plan_def ? $plan_def['label'] : __( 'Profesional', 'arriendo-facil' );
+		$price     = $plan_def ? (int) $plan_def['price'] : 20;
+
+		$text = sprintf(
+			/* translators: 1: name or empty, 2: email or empty, 3: plan name, 4: price */
+			__( 'Hola, me registré en ArriendoFácil%1$s%2$s y realicé el pago del Plan %3$s ($%4$d/mes). Adjunto mi comprobante de pago.', 'arriendo-facil' ),
+			$name ? ' como ' . $name : '',
+			$email ? ' (' . $email . ')' : '',
+			$plan_name,
+			$price
+		);
+
+		nocache_headers();
+		header( 'Referrer-Policy: no-referrer' );
+		wp_redirect( 'https://wa.me/' . $number . '?text=' . rawurlencode( $text ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- fixed host, digits-only number.
+		exit;
+	}
+
+	/**
+	 * Returns the client IP for public (no-login) rate limiting.
+	 */
+	private function public_client_ip() {
+		$headers = array( 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'REMOTE_ADDR' );
+		foreach ( $headers as $header ) {
+			if ( ! empty( $_SERVER[ $header ] ) ) {
+				$ip = sanitize_text_field( wp_unslash( $_SERVER[ $header ] ) );
+				if ( strpos( $ip, ',' ) !== false ) {
+					$ip = trim( current( explode( ',', $ip ) ) );
+				}
+				if ( filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+					return $ip;
+				}
+			}
+		}
+		return '0.0.0.0';
 	}
 }

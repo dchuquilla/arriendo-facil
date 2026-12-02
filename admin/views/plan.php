@@ -167,6 +167,34 @@ $plan_lines = static function ( array $definition ) use ( $feature_lbls ) {
 		</p>
 	<?php endif; ?>
 
+	<?php
+	// Mostrar instrucciones de pago con QR cuando el usuario está en Free o tiene un pago pendiente.
+	$af_show_qr   = $managed && ( 'free' === $current || ( $request && 'basic' === $request['plan'] ) || ( $billing['paid'] && 'basic' === $current ) );
+	$af_qr_path   = ARRIENDO_FACIL_PLUGIN_DIR . 'assets/images/qr-de-una.png';
+	$af_qr_data   = $af_show_qr && file_exists( $af_qr_path ) ? base64_encode( file_get_contents( $af_qr_path ) ) : ''; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode,WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+	if ( $af_show_qr && $af_qr_data ) :
+		$af_wa_url = Arriendo_Facil_Plan_Billing::whatsapp_url();
+	?>
+	<section class="af-plan-payment-qr" aria-label="<?php esc_attr_e( 'Instrucciones de pago', 'arriendo-facil' ); ?>">
+		<div class="af-plan-payment-qr__body">
+			<div class="af-plan-payment-qr__info">
+				<h3><?php echo esc_html( sprintf( /* translators: %s: plan name */ __( 'Paga el Plan %s', 'arriendo-facil' ), $definitions['basic']['label'] ) ); ?></h3>
+				<p class="af-plan-payment-qr__price">$<?php echo esc_html( number_format_i18n( (float) $definitions['basic']['price'], 0 ) ); ?> <?php esc_html_e( '/ mes', 'arriendo-facil' ); ?></p>
+				<ol class="af-plan-payment-qr__steps">
+					<li><?php esc_html_e( 'Escanea el QR con tu app de Banco Pichincha o Deuna y realiza la transferencia.', 'arriendo-facil' ); ?></li>
+					<li><?php esc_html_e( 'Envíanos el comprobante por WhatsApp — activamos tu plan en breve.', 'arriendo-facil' ); ?></li>
+				</ol>
+				<a class="button af-btn af-btn--primary" href="<?php echo esc_url( $af_wa_url ); ?>" target="_blank" rel="noopener noreferrer">
+					<?php esc_html_e( 'Enviar comprobante por WhatsApp', 'arriendo-facil' ); ?>
+				</a>
+			</div>
+			<div class="af-plan-payment-qr__qr">
+				<img src="data:image/png;base64,<?php echo esc_attr( $af_qr_data ); ?>" alt="<?php esc_attr_e( 'QR de pago — Banco Pichincha / Deuna', 'arriendo-facil' ); ?>" width="180" height="180" />
+			</div>
+		</div>
+	</section>
+	<?php endif; ?>
+
 	<div class="af-plan-grid" id="af-plan-grid">
 		<?php foreach ( $definitions as $key => $definition ) : ?>
 			<?php
@@ -227,3 +255,29 @@ $plan_lines = static function ( array $definition ) use ( $feature_lbls ) {
 		</ul>
 	</details>
 </div>
+<script>
+(function(){
+	var qrImg = document.querySelector('.af-plan-payment-qr__qr img');
+	if(!qrImg){ return; }
+	qrImg.style.cursor = 'zoom-in';
+	qrImg.addEventListener('click', function(){
+		var overlay = document.createElement('div');
+		overlay.className = 'af-qr-lightbox';
+		overlay.setAttribute('role','dialog');
+		overlay.setAttribute('aria-modal','true');
+		overlay.setAttribute('aria-label','QR de pago ampliado — clic para cerrar');
+		var big = document.createElement('img');
+		big.src = qrImg.src; big.alt = qrImg.alt;
+		var hint = document.createElement('p');
+		hint.className = 'af-qr-lightbox__hint';
+		hint.textContent = 'Clic o Esc para cerrar';
+		overlay.appendChild(big);
+		overlay.appendChild(hint);
+		function close(){ overlay.remove(); document.removeEventListener('keydown', onKey); }
+		function onKey(e){ if(e.key === 'Escape'){ close(); } }
+		overlay.addEventListener('click', close);
+		document.addEventListener('keydown', onKey);
+		document.body.appendChild(overlay);
+	});
+})();
+</script>

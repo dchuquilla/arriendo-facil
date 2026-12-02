@@ -1787,7 +1787,9 @@ class Arriendo_Facil_Lease {
 			}
 		}
 
-		update_option( 'af_pdf_migrate_open_password_done', 1, false );
+		if ( 0 === $skipped ) {
+			update_option( 'af_pdf_migrate_open_password_done', 1, false );
+		}
 
 		wp_send_json_success(
 			array(

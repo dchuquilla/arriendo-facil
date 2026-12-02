@@ -1020,3 +1020,85 @@
 .af-plan-modal [hidden] {
 	display: none !important;
 }
+
+/* ── Payment QR card (internal admin view) ─────────────────────── */
+.af-plan-payment-qr {
+	margin: 0 0 24px;
+	padding: 20px 24px;
+	border: 1.5px solid #c8e6c9;
+	border-radius: 16px;
+	background: #f1f8e9;
+}
+
+.af-plan-payment-qr__body {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 20px;
+	align-items: flex-start;
+}
+
+.af-plan-payment-qr__info {
+	flex: 1 1 220px;
+}
+
+.af-plan-payment-qr__info h3 {
+	margin: 0 0 4px;
+	font-size: 16px;
+	font-weight: 700;
+}
+
+.af-plan-payment-qr__price {
+	margin: 0 0 14px;
+	font-size: 1.3rem;
+	font-weight: 800;
+	color: #2e7d32;
+}
+
+.af-plan-payment-qr__steps {
+	margin: 0 0 16px;
+	padding-left: 18px;
+	font-size: 13px;
+	line-height: 1.6;
+	color: #555;
+}
+
+.af-plan-payment-qr__steps li + li { margin-top: 4px; }
+
+.af-plan-payment-qr__qr {
+	flex-shrink: 0;
+	padding: 10px;
+	background: #fff;
+	border-radius: 10px;
+	border: 1px solid #ddd;
+}
+
+.af-plan-payment-qr__qr img {
+	display: block; cursor: zoom-in; border-radius: 6px;
+	transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.af-plan-payment-qr__qr img:hover { transform: scale(1.04); box-shadow: 0 6px 20px rgba(0,0,0,0.12); }
+
+/* QR Lightbox (compartido con el panel de registro) */
+.af-qr-lightbox {
+	position: fixed; inset: 0; z-index: 999999;
+	background: rgba(0,0,0,0.88); display: flex;
+	align-items: center; justify-content: center;
+	cursor: zoom-out; padding: 1.5rem;
+	animation: af-lightbox-in 0.18s ease;
+}
+@keyframes af-lightbox-in { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+.af-qr-lightbox img {
+	max-width: min(90vw, 500px); max-height: 90vh;
+	object-fit: contain; border-radius: 16px;
+	box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+}
+.af-qr-lightbox__hint {
+	position: absolute; bottom: 2rem; left: 50%; transform: translateX(-50%);
+	color: rgba(255,255,255,0.65); font-size: 13px; white-space: nowrap;
+	pointer-events: none; margin: 0;
+}
+
+@media (max-width: 600px) {
+	.af-plan-payment-qr__body { flex-direction: column; }
+	.af-plan-payment-qr__qr { align-self: center; }
+}

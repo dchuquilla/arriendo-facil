@@ -76,6 +76,14 @@ class Arriendo_Facil_Property_Admin_Registration {
 		$form_ts      = time();
 		$form_sig     = hash_hmac( 'sha256', (string) $form_ts, wp_salt( 'nonce' ) . self::FORM_SECRET_SLUG );
 
+		// QR + WhatsApp para Plan Profesional.
+		$qr_path         = ARRIENDO_FACIL_PLUGIN_DIR . 'assets/images/qr-de-una.png';
+		$qr_base64       = '';
+		if ( file_exists( $qr_path ) ) {
+			$qr_base64 = base64_encode( file_get_contents( $qr_path ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode,WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		}
+		$wa_proof_base   = wp_nonce_url( admin_url( 'admin-post.php?action=af_payment_proof_wa' ), 'af_payment_proof_wa' );
+
 		ob_start();
 		?>
 		<div id="<?php echo esc_attr( $instance_id ); ?>" class="af-admin-signup">
@@ -177,6 +185,7 @@ class Arriendo_Facil_Property_Admin_Registration {
 				<input type="text" name="website" value="" tabindex="-1" autocomplete="off" aria-hidden="true" class="af-admin-signup__honeypot" />
 				<input type="hidden" name="form_ts" value="<?php echo esc_attr( (string) $form_ts ); ?>" />
 				<input type="hidden" name="form_sig" value="<?php echo esc_attr( (string) $form_sig ); ?>" />
+				<input type="hidden" name="plan_requested" data-af-plan-requested value="" />
 
 				<?php Arriendo_Facil_Consent::render( 'admin_signup' ); ?>
 
@@ -207,6 +216,34 @@ class Arriendo_Facil_Property_Admin_Registration {
 			</div>
 		</div>
 
+		<?php if ( $qr_base64 ) : ?>
+		<div class="af-admin-signup__payment" data-af-admin-payment hidden tabindex="-1" aria-label="<?php esc_attr_e( 'Instrucciones de pago', 'arriendo-facil' ); ?>">
+			<div class="af-admin-signup__payment-header">
+				<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+				<div>
+					<h3><?php esc_html_e( 'Paga tu Plan Profesional', 'arriendo-facil' ); ?></h3>
+					<p class="af-admin-signup__payment-price">$20 <?php esc_html_e( '/ mes', 'arriendo-facil' ); ?></p>
+				</div>
+			</div>
+			<div class="af-admin-signup__payment-qr">
+				<img src="data:image/png;base64,<?php echo esc_attr( $qr_base64 ); ?>" alt="<?php esc_attr_e( 'Código QR para pago — Banco Pichincha / Deuna', 'arriendo-facil' ); ?>" width="200" height="200" />
+				<p><?php esc_html_e( 'Paga con Banco Pichincha o Deuna escaneando el QR', 'arriendo-facil' ); ?></p>
+			</div>
+			<ol class="af-admin-signup__payment-steps">
+				<li><?php esc_html_e( 'Escanea el QR con tu app de pagos y realiza la transferencia.', 'arriendo-facil' ); ?></li>
+				<li><?php esc_html_e( 'Envíanos el comprobante por WhatsApp — tu plan se activa en breve.', 'arriendo-facil' ); ?></li>
+			</ol>
+			<a class="af-admin-signup__submit af-admin-signup__payment-wa" data-af-wa-link
+				data-af-wa-base="<?php echo esc_attr( $wa_proof_base ); ?>"
+				href="<?php echo esc_url( $wa_proof_base ); ?>"
+				target="_blank" rel="noopener noreferrer">
+				<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.979-1.303A9.956 9.956 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm0 18a7.952 7.952 0 01-4.054-1.113l-.29-.173-3.005.787.806-2.93-.19-.302A7.952 7.952 0 014 12c0-4.418 3.582-8 8-8s8 3.582 8 8-3.582 8-8 8z"/></svg>
+				<?php esc_html_e( 'Enviar comprobante por WhatsApp', 'arriendo-facil' ); ?>
+			</a>
+			<p class="af-admin-signup__payment-note"><?php esc_html_e( 'También puedes verificar tu correo y luego enviar el comprobante desde tu panel de gestión.', 'arriendo-facil' ); ?></p>
+		</div>
+		<?php endif; ?>
+
 		<?php echo Arriendo_Facil_Toast::inline_assets(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static, escaped markup. ?>
 		<script>
 		(function(){
@@ -215,15 +252,53 @@ class Arriendo_Facil_Property_Admin_Registration {
 
 			const ajaxUrl = <?php echo wp_json_encode( $ajax_url ); ?>;
 			const nonce = <?php echo wp_json_encode( $nonce ); ?>;
+			const waProofBase = <?php echo wp_json_encode( $wa_proof_base ); ?>;
 			const form = app.querySelector('[data-af-admin-form]');
 			const submitBtn = app.querySelector('[data-af-admin-submit]');
 			const resendButtons = app.querySelectorAll('[data-af-admin-resend]');
 			const alertBox = app.querySelector('[data-af-admin-alert]');
 			const doneBox = app.querySelector('[data-af-admin-done]');
 			const doneEmail = app.querySelector('[data-af-done-email]');
+			const paymentPanel = document.querySelector('[data-af-admin-payment]');
 			const emailInput = form.querySelector('input[name="email"]');
+			const planInput = form.querySelector('[data-af-plan-requested]');
 			let lastEmail = '';
 			let resendCooldown = null;
+
+			// Leer plan desde URL y poblarlo en el campo oculto.
+			(function(){
+				try {
+					const params = new URLSearchParams(window.location.search);
+					const plan = params.get('plan');
+					if(plan && planInput){ planInput.value = String(plan).toLowerCase().trim().slice(0,30); }
+				} catch(e){ /* silent */ }
+			})();
+
+			// QR click-to-zoom: lightbox.
+			(function(){
+				const qrImg = app.querySelector('.af-admin-signup__payment-qr img');
+				if(!qrImg){ return; }
+				qrImg.addEventListener('click', function(){
+					const overlay = document.createElement('div');
+					overlay.className = 'af-qr-lightbox';
+					overlay.setAttribute('role','dialog');
+					overlay.setAttribute('aria-modal','true');
+					overlay.setAttribute('aria-label','QR de pago ampliado — clic para cerrar');
+					const big = document.createElement('img');
+					big.src = qrImg.src; big.alt = qrImg.alt;
+					const hint = document.createElement('p');
+					hint.className = 'af-qr-lightbox__hint';
+					hint.textContent = 'Clic o Esc para cerrar';
+					overlay.appendChild(big);
+					overlay.appendChild(hint);
+					function close(){ overlay.remove(); document.removeEventListener('keydown', onKey); }
+					function onKey(e){ if(e.key === 'Escape'){ close(); } }
+					overlay.addEventListener('click', close);
+					document.addEventListener('keydown', onKey);
+					document.body.appendChild(overlay);
+					overlay.focus();
+				});
+			})();
 
 			function showAlert(message, type){
 				alertBox.hidden = false;
@@ -406,8 +481,10 @@ class Arriendo_Facil_Property_Admin_Registration {
 
 				const okMessage = (json.data && json.data.message) ? json.data.message : <?php echo wp_json_encode( __( 'Cuenta creada correctamente.', 'arriendo-facil' ) ); ?>;
 				lastEmail = String(emailInput.value || '').trim();
+				const lastName = String((form.querySelector('input[name="contact_name"]') || {}).value || '').trim();
 				doneEmail.textContent = lastEmail;
 				notifyRegistration(true, okMessage);
+				const planRequested = planInput ? planInput.value : '';
 				form.reset();
 				app.classList.add('is-done');
 				form.hidden = true;
@@ -416,6 +493,24 @@ class Arriendo_Facil_Property_Admin_Registration {
 				doneBox.hidden = false;
 				doneBox.focus({ preventScroll: true });
 				doneBox.scrollIntoView({ block: 'center', behavior: 'smooth' });
+
+				// Si es Plan Profesional, mostrar panel de pago con QR y WhatsApp.
+				if(planRequested === 'profesional' && paymentPanel){
+					const waLink = paymentPanel.querySelector('[data-af-wa-link]');
+					if(waLink){
+						try {
+							const waUrl = new URL(waLink.dataset.afWaBase);
+							if(lastName){ waUrl.searchParams.set('name', lastName); }
+							if(lastEmail){ waUrl.searchParams.set('email', lastEmail); }
+							waLink.href = waUrl.toString();
+						} catch(e){ /* silent: use base URL */ }
+					}
+					paymentPanel.hidden = false;
+					setTimeout(function(){
+						paymentPanel.scrollIntoView({ block: 'center', behavior: 'smooth' });
+					}, 400);
+				}
+
 				document.dispatchEvent(new CustomEvent('af:signup-done', { detail: { app: app } }));
 				if(json.data && json.data.should_redirect && json.data.login_url){
 					setTimeout(function(){ window.location.href = String(json.data.login_url); }, 900);
@@ -516,6 +611,7 @@ class Arriendo_Facil_Property_Admin_Registration {
 		$phone            = isset( $_POST['phone'] ) ? sanitize_text_field( wp_unslash( $_POST['phone'] ) ) : '';
 		$id_type          = isset( $_POST['id_type'] ) ? sanitize_key( wp_unslash( $_POST['id_type'] ) ) : '';
 		$id_number        = isset( $_POST['id_number'] ) ? sanitize_text_field( wp_unslash( $_POST['id_number'] ) ) : '';
+		$plan_requested   = isset( $_POST['plan_requested'] ) ? sanitize_key( wp_unslash( $_POST['plan_requested'] ) ) : '';
 		if ( class_exists( 'AF_Text_Normalizer' ) && in_array( $id_type, array( 'cedula', 'ruc', 'pasaporte' ), true ) ) {
 			$id_number = AF_Text_Normalizer::document( $id_type, $id_number );
 		}
@@ -654,6 +750,9 @@ class Arriendo_Facil_Property_Admin_Registration {
 		update_user_meta( $user_id, 'af_signup_source', 'self' );
 		update_user_meta( $user_id, 'af_license_status', 'active' );
 		Arriendo_Facil_Plans::set_plan( $user_id, 'free', array( 'reason' => 'signup' ) );
+		if ( in_array( $plan_requested, array( 'profesional', 'empresarial' ), true ) ) {
+			update_user_meta( $user_id, 'af_plan_requested', $plan_requested );
+		}
 		update_user_meta( $user_id, 'af_admin_doc_status', 'pendiente' );
 		update_user_meta( $user_id, 'af_admin_doc_verified_by', 0 );
 		update_user_meta( $user_id, 'af_admin_identity_match_status', 'not_checked' );
@@ -682,6 +781,7 @@ class Arriendo_Facil_Property_Admin_Registration {
 				'login_url'             => wp_login_url( admin_url() ),
 				'should_redirect'       => false,
 				'requires_verification' => true,
+				'plan_requested'        => $plan_requested,
 				'message'               => __( 'Te enviamos un correo para verificar tu cuenta. Debes confirmar ese enlace antes de iniciar sesión.', 'arriendo-facil' ),
 			)
 		);

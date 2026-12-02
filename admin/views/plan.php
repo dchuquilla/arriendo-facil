@@ -168,14 +168,22 @@ $plan_lines = static function ( array $definition ) use ( $feature_lbls ) {
 	<?php endif; ?>
 
 	<?php
-	// Mostrar instrucciones de pago con QR cuando el usuario está en Free o tiene un pago pendiente.
-	$af_show_qr   = $managed && ( 'free' === $current || ( $request && 'basic' === $request['plan'] ) || ( $billing['paid'] && 'basic' === $current ) );
-	$af_qr_path   = ARRIENDO_FACIL_PLUGIN_DIR . 'assets/images/qr-de-una.png';
-	$af_qr_data   = $af_show_qr && file_exists( $af_qr_path ) ? base64_encode( file_get_contents( $af_qr_path ) ) : ''; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode,WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-	if ( $af_show_qr && $af_qr_data ) :
+	// Mostrar QR para cualquier usuario gestionado excepto Empresarial (pago personalizado).
+	$af_qr_path = ARRIENDO_FACIL_PLUGIN_DIR . 'assets/images/qr-de-una.png';
+	$af_qr_data = $managed && 'empresarial' !== $current && file_exists( $af_qr_path )
+		? base64_encode( file_get_contents( $af_qr_path ) ) // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode,WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		: '';
+	// Abrir automáticamente si aún no han pagado (Free o solicitud pendiente).
+	$af_qr_open = 'free' === $current || ( $request && 'basic' === $request['plan'] );
+	if ( $af_qr_data ) :
 		$af_wa_url = Arriendo_Facil_Plan_Billing::whatsapp_url();
 	?>
-	<section class="af-plan-payment-qr" aria-label="<?php esc_attr_e( 'Instrucciones de pago', 'arriendo-facil' ); ?>">
+	<details class="af-plan-payment-qr" <?php echo $af_qr_open ? 'open' : ''; ?> aria-label="<?php esc_attr_e( 'Instrucciones de pago', 'arriendo-facil' ); ?>">
+		<summary class="af-plan-payment-qr__toggle">
+			<?php echo af_lucide( 'credit-card', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+			<?php esc_html_e( '¿Cómo pagar el Plan Profesional?', 'arriendo-facil' ); ?>
+			<span class="af-plan-payment-qr__toggle-hint"><?php esc_html_e( 'Ver instrucciones y QR', 'arriendo-facil' ); ?></span>
+		</summary>
 		<div class="af-plan-payment-qr__body">
 			<div class="af-plan-payment-qr__info">
 				<h3><?php echo esc_html( sprintf( /* translators: %s: plan name */ __( 'Paga el Plan %s', 'arriendo-facil' ), $definitions['basic']['label'] ) ); ?></h3>
@@ -192,7 +200,7 @@ $plan_lines = static function ( array $definition ) use ( $feature_lbls ) {
 				<img src="data:image/png;base64,<?php echo esc_attr( $af_qr_data ); ?>" alt="<?php esc_attr_e( 'QR de pago — Banco Pichincha / Deuna', 'arriendo-facil' ); ?>" width="180" height="180" />
 			</div>
 		</div>
-	</section>
+	</details>
 	<?php endif; ?>
 
 	<div class="af-plan-grid" id="af-plan-grid">
@@ -210,7 +218,11 @@ $plan_lines = static function ( array $definition ) use ( $feature_lbls ) {
 				<?php endif; ?>
 				<h3><?php echo esc_html( sprintf( /* translators: %s: plan name */ __( 'Plan %s', 'arriendo-facil' ), $definition['label'] ) ); ?></h3>
 				<p class="af-plan-card__tagline"><?php echo esc_html( $definition['tagline'] ); ?></p>
-				<p class="af-plan-card__price"><b>$<?php echo esc_html( number_format_i18n( (float) $definition['price'], fmod( (float) $definition['price'], 1 ) !== 0.0 ? 2 : 0 ) ); ?></b> <span><?php echo esc_html( $is_pro ? __( '/ propiedad / mes', 'arriendo-facil' ) : __( '/ mes', 'arriendo-facil' ) ); ?></span></p>
+				<?php if ( 'empresarial' !== $key ) : ?>
+				<p class="af-plan-card__price"><b>$<?php echo esc_html( number_format_i18n( (float) $definition['price'], fmod( (float) $definition['price'], 1 ) !== 0.0 ? 2 : 0 ) ); ?></b> <span><?php esc_html_e( '/ mes', 'arriendo-facil' ); ?></span></p>
+				<?php else : ?>
+				<p class="af-plan-card__price af-plan-card__price--contact"><?php esc_html_e( 'Precio a medida', 'arriendo-facil' ); ?></p>
+				<?php endif; ?>
 
 				<ul class="af-plan-card__list">
 					<?php foreach ( $plan_lines( $definition ) as $line ) : ?>

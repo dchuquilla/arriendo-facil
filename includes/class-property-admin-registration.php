@@ -274,31 +274,30 @@ class Arriendo_Facil_Property_Admin_Registration {
 				} catch(e){ /* silent */ }
 			})();
 
-			// QR click-to-zoom: lightbox.
-			(function(){
-				const qrImg = app.querySelector('.af-admin-signup__payment-qr img');
-				if(!qrImg){ return; }
-				qrImg.addEventListener('click', function(){
-					const overlay = document.createElement('div');
-					overlay.className = 'af-qr-lightbox';
-					overlay.setAttribute('role','dialog');
-					overlay.setAttribute('aria-modal','true');
-					overlay.setAttribute('aria-label','QR de pago ampliado — clic para cerrar');
-					const big = document.createElement('img');
-					big.src = qrImg.src; big.alt = qrImg.alt;
-					const hint = document.createElement('p');
-					hint.className = 'af-qr-lightbox__hint';
-					hint.textContent = 'Clic o Esc para cerrar';
-					overlay.appendChild(big);
-					overlay.appendChild(hint);
-					function close(){ overlay.remove(); document.removeEventListener('keydown', onKey); }
-					function onKey(e){ if(e.key === 'Escape'){ close(); } }
-					overlay.addEventListener('click', close);
-					document.addEventListener('keydown', onKey);
-					document.body.appendChild(overlay);
-					overlay.focus();
-				});
-			})();
+			// QR click-to-zoom: delegación en document para funcionar aunque el panel esté hidden al cargar.
+			document.addEventListener('click', function(e){
+				const img = e.target.closest('.af-admin-signup__payment-qr img');
+				if(!img || !app.contains(img)){ return; }
+				const overlay = document.createElement('div');
+				overlay.className = 'af-qr-lightbox';
+				overlay.setAttribute('role','dialog');
+				overlay.setAttribute('aria-modal','true');
+				overlay.setAttribute('tabindex','-1');
+				overlay.setAttribute('aria-label','QR de pago ampliado — clic para cerrar');
+				const big = document.createElement('img');
+				big.src = img.src; big.alt = img.alt;
+				const hint = document.createElement('p');
+				hint.className = 'af-qr-lightbox__hint';
+				hint.textContent = 'Clic o Esc para cerrar';
+				overlay.appendChild(big);
+				overlay.appendChild(hint);
+				function closeOverlay(){ overlay.remove(); document.removeEventListener('keydown', onKey); }
+				function onKey(e){ if(e.key === 'Escape'){ closeOverlay(); } }
+				overlay.addEventListener('click', closeOverlay);
+				document.addEventListener('keydown', onKey);
+				document.body.appendChild(overlay);
+				overlay.focus();
+			});
 
 			function showAlert(message, type){
 				alertBox.hidden = false;

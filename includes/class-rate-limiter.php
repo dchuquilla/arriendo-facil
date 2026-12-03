@@ -1,195 +1,100 @@
 <?php
 /**
- * Rate Limiter
+ * Rate Limiter usando WordPress transients.
  *
- * Implements request rate limiting to prevent abuse.
+ * Cada acción tiene un máximo de intentos dentro de una ventana de tiempo.
+ * El identificador es el user_id para usuarios autenticados e IP para el login.
  *
  * @package Arriendo_Facil
- * @since 1.0.1
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-/**
- * Class Arriendo_Facil_Rate_Limiter
- *
- * Rate limiting based on IP address or user ID.
- */
 class Arriendo_Facil_Rate_Limiter {
 
 	/**
-	 * Limit configuration: action_name => [max_requests, time_window_seconds]
+	 * Límites por acción: max intentos y ventana en segundos.
 	 *
-	 * @var array
+	 * @var array<string, array{max: int, window: int}>
 	 */
-	private static $limits = array();
+	private static $limits = array(
+		'login_attempt'    => array( 'max' => 5,  'window' => 900   ), // 5 por 15 min
+		'issue_invoice'    => array( 'max' => 10, 'window' => 3600  ), // 10 por hora
+		'download_invoice' => array( 'max' => 30, 'window' => 3600  ), // 30 por hora
+		'add_visit'        => array( 'max' => 30, 'window' => 86400 ), // 30 por día
+	);
 
 	/**
-	 * Initialize rate limit configuration.
-	 */
-	public static function init() {
-		self::$limits = apply_filters(
-			'af_rate_limits',
-			array(
-				'api_public'        => array( 60, 3600 ),    // 60 requests per hour
-				'api_authenticated' => array( 300, 3600 ),   // 300 requests per hour
-				'signup'            => array( 5, 3600 ),     // 5 signups per hour
-				'login_attempt'     => array( 10, 900 ),     // 10 attempts per 15 min
-				'password_reset'    => array( 3, 3600 ),     // 3 resets per hour
-				'contact_form'      => array( 10, 3600 ),    // 10 submissions per hour
-				'issue_invoice'     => array( 60, 3600 ),    // 60 invoices per hour (batch billing)
-				'download_invoice'  => array( 20, 3600 ),    // 20 downloads per hour
-				'add_visit'         => array( 30, 86400 ),   // 30 visits per day
-			)
-		);
-	}
-
-	/**
-	 * Check if request is rate-limited.
+	 * Verifica si la acción está bloqueada para el identificador actual.
+	 * Incrementa el contador si no lo está.
 	 *
-	 * @param string $action Action identifier.
-	 * @param int    $user_id Optional user ID (if null, uses IP address).
-	 *
-	 * @return bool True if request should be blocked, false if allowed.
+	 * @param string $action Clave de acción definida en $limits.
+	 * @return bool True si debe bloquearse, false si se permite.
 	 */
-	public static function is_rate_limited( $action, $user_id = null ) {
-		if ( empty( self::$limits[ $action ] ) ) {
-			return false; // No rate limit configured for this action.
-		}
-
-		list( $max_requests, $window ) = self::$limits[ $action ];
-
-		$key = self::get_rate_limit_key( $action, $user_id );
-		$current = (int) get_transient( $key );
-
-		// If transient doesn't exist, this is the first request.
-		if ( ! $current ) {
-			set_transient( $key, 1, $window );
+	public static function is_rate_limited( string $action ): bool {
+		$limit = self::$limits[ $action ] ?? null;
+		if ( null === $limit ) {
 			return false;
 		}
 
-		// If we've exceeded the limit, block.
-		if ( $current >= $max_requests ) {
+		$key   = 'af_rl_' . $action . '_' . md5( self::get_identifier( $action ) );
+		$count = (int) get_transient( $key );
+
+		if ( $count >= $limit['max'] ) {
 			return true;
 		}
 
-		// Increment counter and allow.
-		set_transient( $key, $current + 1, $window );
+		// Primer intento: crea el transient con TTL. Intentos siguientes: incrementa.
+		if ( 0 === $count ) {
+			set_transient( $key, 1, $limit['window'] );
+		} else {
+			set_transient( $key, $count + 1, $limit['window'] );
+		}
+
 		return false;
 	}
 
 	/**
-	 * Get the rate limit key for this request.
+	 * Reinicia el contador de una acción para el identificador actual.
+	 * Llamar después de un login exitoso para limpiar el historial.
 	 *
-	 * @param string $action Action identifier.
-	 * @param int    $user_id Optional user ID.
-	 *
-	 * @return string Transient key.
+	 * @param string $action Clave de acción.
+	 * @return void
 	 */
-	private static function get_rate_limit_key( $action, $user_id = null ) {
-		if ( $user_id ) {
-			return 'af_ratelimit_' . $action . '_user_' . (int) $user_id;
-		}
-
-		$ip = self::get_client_ip();
-		return 'af_ratelimit_' . $action . '_ip_' . md5( $ip );
+	public static function reset( string $action ): void {
+		$key = 'af_rl_' . $action . '_' . md5( self::get_identifier( $action ) );
+		delete_transient( $key );
 	}
 
 	/**
-	 * Get client IP address.
+	 * Devuelve el identificador único para el contexto actual.
+	 * Usuarios autenticados: user_id. Login y peticiones sin auth: IP.
 	 *
-	 * Handles proxies and load balancers.
-	 *
+	 * @param string $action Acción en curso (para login siempre usa IP).
 	 * @return string
 	 */
-	private static function get_client_ip() {
-		$remote = ! empty( $_SERVER['REMOTE_ADDR'] ) ? trim( sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) ) : '';
-		if ( '' !== $remote && false === filter_var( $remote, FILTER_VALIDATE_IP ) ) {
-			$remote = '';
+	private static function get_identifier( string $action ): string {
+		if ( 'login_attempt' !== $action ) {
+			$user_id = get_current_user_id();
+			if ( $user_id > 0 ) {
+				return 'user_' . $user_id;
+			}
 		}
 
-		// Forwarded-for headers are client-controlled unless the immediate peer is a proxy we
-		// trust: a loopback/private address (local reverse proxy or tunnel connector) or an
-		// address listed in AF_TRUSTED_PROXIES (comma-separated). Anything else uses REMOTE_ADDR.
-		if ( '' !== $remote && self::is_trusted_proxy( $remote ) ) {
-			$candidates = array();
-			if ( ! empty( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) {
-				$candidates[] = sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) );
-			}
-			if ( ! empty( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
-				$ips          = explode( ',', sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) );
-				$candidates[] = $ips[0];
-			}
-			foreach ( $candidates as $candidate ) {
-				$candidate = trim( $candidate );
-				if ( false !== filter_var( $candidate, FILTER_VALIDATE_IP ) ) {
-					return $candidate;
+		$ip = '';
+		foreach ( array( 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR' ) as $header ) {
+			if ( ! empty( $_SERVER[ $header ] ) ) {
+				$ip = sanitize_text_field( wp_unslash( $_SERVER[ $header ] ) );
+				// X-Forwarded-For puede traer lista; tomar solo el primero.
+				if ( false !== strpos( $ip, ',' ) ) {
+					$ip = trim( explode( ',', $ip )[0] );
 				}
+				break;
 			}
 		}
 
-		return '' !== $remote ? $remote : '0.0.0.0';
-	}
-
-	/**
-	 * Whether the immediate peer address is a proxy whose forwarded headers can be trusted.
-	 *
-	 * @param string $addr Validated REMOTE_ADDR.
-	 * @return bool
-	 */
-	private static function is_trusted_proxy( $addr ) {
-		if ( defined( 'AF_TRUSTED_PROXIES' ) && is_string( AF_TRUSTED_PROXIES ) && '' !== AF_TRUSTED_PROXIES ) {
-			$list = array_map( 'trim', explode( ',', AF_TRUSTED_PROXIES ) );
-			if ( in_array( $addr, $list, true ) ) {
-				return true;
-			}
-		}
-
-		// Not a public address (loopback, RFC1918, link-local, unique-local) => local proxy/tunnel.
-		return false === filter_var( $addr, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE );
-	}
-
-	/**
-	 * Get remaining requests for an action.
-	 *
-	 * @param string $action Action identifier.
-	 * @param int    $user_id Optional user ID.
-	 *
-	 * @return int Remaining requests.
-	 */
-	public static function get_remaining( $action, $user_id = null ) {
-		if ( empty( self::$limits[ $action ] ) ) {
-			return 0;
-		}
-
-		list( $max_requests, $window ) = self::$limits[ $action ];
-		$key = self::get_rate_limit_key( $action, $user_id );
-		$current = (int) get_transient( $key );
-
-		return max( 0, $max_requests - $current );
-	}
-
-	/**
-	 * Send rate limit headers with current status.
-	 *
-	 * @param string $action Action identifier.
-	 * @param int    $user_id Optional user ID.
-	 */
-	public static function send_headers( $action, $user_id = null ) {
-		if ( empty( self::$limits[ $action ] ) ) {
-			return;
-		}
-
-		list( $max_requests, $window ) = self::$limits[ $action ];
-		$remaining = self::get_remaining( $action, $user_id );
-
-		header( 'X-RateLimit-Limit: ' . (int) $max_requests, true );
-		header( 'X-RateLimit-Remaining: ' . (int) $remaining, true );
-		header( 'X-RateLimit-Reset: ' . (int) ( time() + $window ), true );
+		return 'ip_' . ( $ip ?: 'unknown' );
 	}
 }
-
-// Initialize on plugins_loaded.
-add_action( 'plugins_loaded', array( 'Arriendo_Facil_Rate_Limiter', 'init' ) );

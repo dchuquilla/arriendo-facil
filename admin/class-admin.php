@@ -1939,14 +1939,15 @@ array(
 	 * @return WP_User|WP_Error
 	 */
 	public function check_login_rate_limit( $user, $password ) {
-		if ( class_exists( 'Arriendo_Facil_Rate_Limiter' ) ) {
-			if ( Arriendo_Facil_Rate_Limiter::is_rate_limited( 'login_attempt' ) ) {
-				Arriendo_Facil_Secure_Logger::log_security_event( 'login_rate_limit_exceeded', array(
-					'user' => is_a( $user, 'WP_User' ) ? $user->user_login : 'unknown',
-					'ip'   => isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown',
-				) );
-				return new WP_Error( 'too_many_login_attempts', __( 'Demasiados intentos de inicio de sesión. Intenta más tarde.', 'arriendo-facil' ) );
-			}
+		if ( Arriendo_Facil_Rate_Limiter::is_rate_limited( 'login_attempt' ) ) {
+			Arriendo_Facil_Secure_Logger::log_security_event( 'login_rate_limit_exceeded', array(
+				'user' => is_a( $user, 'WP_User' ) ? $user->user_login : 'unknown',
+			) );
+			return new WP_Error( 'too_many_login_attempts', __( 'Demasiados intentos de inicio de sesión. Intenta más tarde.', 'arriendo-facil' ) );
+		}
+		// Limpiar contador en login exitoso.
+		if ( is_a( $user, 'WP_User' ) ) {
+			Arriendo_Facil_Rate_Limiter::reset( 'login_attempt' );
 		}
 		return $user;
 	}

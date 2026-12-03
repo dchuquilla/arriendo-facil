@@ -1029,6 +1029,19 @@ class Arriendo_Facil_Activator {
 				KEY idx_expires_at (expires_at),
 				KEY idx_status (status)
 			) $charset_collate;",
+
+			"CREATE TABLE IF NOT EXISTS {$wpdb->prefix}af_security_log (
+				id          BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+				event       VARCHAR(80) NOT NULL,
+				payload     JSON DEFAULT NULL,
+				ip_address  VARCHAR(45) NOT NULL DEFAULT '',
+				user_id     BIGINT(20) UNSIGNED DEFAULT NULL,
+				created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				PRIMARY KEY (id),
+				KEY idx_event (event),
+				KEY idx_created_at (created_at),
+				KEY idx_ip_address (ip_address)
+			) $charset_collate;",
 		);
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		foreach ( $tables as $sql ) {

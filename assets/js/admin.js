@@ -16,67 +16,6 @@
 	}
 	var notify = window.afNotify;
 
-	// ── Predict accommodation rental cost (AI) ──────────────────────────────
-	$( document ).on( 'click', '.af-predict-cost', function () {
-		var $btn = $( this );
-		var accommodationId = $btn.data( 'id' );
-		var $result = $btn.siblings( '.af-predict-result' );
-
-		$btn.prop( 'disabled', true ).text( afAdmin.i18n ? afAdmin.i18n.loading : 'Cargando…' );
-
-		$.post( afAdmin.ajaxUrl, {
-			action: 'af_predict_cost',
-			nonce: afAdmin.leaseNonce,
-			accommodation_id: accommodationId,
-		} )
-			.done( function ( response ) {
-				if ( response.success && response.data && response.data.predicted_cost ) {
-					$result.text( '$' + parseFloat( response.data.predicted_cost ).toFixed( 2 ) );
-					$( '#af_monthly_rent' ).val( parseFloat( response.data.predicted_cost ).toFixed( 2 ) );
-				} else {
-					$result.text( response.data && response.data.message ? response.data.message : 'Error' );
-				}
-			} )
-			.fail( function () {
-				$result.text( 'La solicitud fallo.' );
-			} )
-			.always( function () {
-				$btn.prop( 'disabled', false ).text( 'Predecir costo (IA)' );
-			} );
-	} );
-
-	// ── Generate lease document (AI) ────────────────────────────────────────
-	$( document ).on( 'click', '.af-generate-document', function () {
-		var $btn = $( this );
-		var leaseId = $btn.data( 'lease-id' );
-
-		if ( ! confirm( '¿Generar documento de contrato con IA para el contrato #' + leaseId + '?' ) ) {
-			return;
-		}
-
-		$btn.prop( 'disabled', true );
-
-		$.post( afAdmin.ajaxUrl, {
-			action: 'af_generate_document',
-			nonce: afAdmin.leaseNonce,
-			lease_id: leaseId,
-		} )
-			.done( function ( response ) {
-				if ( response.success ) {
-					notify( 'Documento generado. Recargando…', 'success' );
-					setTimeout( function () { window.location.reload(); }, 1200 );
-				} else {
-					notify( response.data && response.data.message ? response.data.message : 'Error al generar el documento.' );
-				}
-			} )
-			.fail( function () {
-				notify( 'La solicitud fallo.' );
-			} )
-			.always( function () {
-				$btn.prop( 'disabled', false );
-			} );
-	} );
-
 	// ── Upload manual lease version (.doc/.docx) via modal ─────────────────
 	( function setupLeaseUploadModal() {
 		var modalEl = document.getElementById( 'af-lease-upload-modal' );

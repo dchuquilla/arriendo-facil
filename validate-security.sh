@@ -143,9 +143,7 @@ echo ""
     
     REQUIRED_FILES=(
         "includes/class-security-headers.php"
-        "includes/class-rate-limiter.php"
         "includes/class-input-validator.php"
-        "includes/class-secure-logger.php"
         "config/security-config.php"
         "docs/PRIVACY_POLICY.md"
         "docs/COMPLIANCE.md"

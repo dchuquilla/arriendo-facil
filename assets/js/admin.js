@@ -1376,17 +1376,17 @@
 		} )
 			.done( function ( response ) {
 				if ( response && response.success ) {
-					window.location.reload();
+					notify( 'Inquilino registrado correctamente.', 'success' );
+					setTimeout( function () { window.location.reload(); }, 1400 );
 					return;
 				}
 
+				$submit.prop( 'disabled', false );
 				notify( response && response.data && response.data.message ? response.data.message : 'No se pudo crear el huesped.' );
 			} )
 			.fail( function () {
-				notify( 'La solicitud fallo.' );
-			} )
-			.always( function () {
 				$submit.prop( 'disabled', false );
+				notify( 'La solicitud fallo.' );
 			} );
 	} );
 

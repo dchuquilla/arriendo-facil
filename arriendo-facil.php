@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Arriendo Fácil
  * Plugin URI:  https://github.com/dchuquilla/arriendo-facil
- * Description: Manage accommodations, cleaning services, leases, owner contacts, and AI-powered cost prediction, document generation, and guest management.
+ * Description: Manage accommodations, leases, owner contacts, and AI-powered cost prediction, document generation, and guest management.
  * Version:     1.0.0
  * Author:      Arriendo Fácil Team
  * Text Domain: arriendo-facil
@@ -72,7 +72,6 @@ require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-plans.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-plan-billing.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-accommodation-search-api.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-matching-engine.php';
-require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-cleaning-service.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-docx-template-processor.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-lease.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-lease-operations.php';
@@ -107,11 +106,6 @@ require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-account-deletion.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-property-admin-onboarding.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-review.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ai-service.php';
-require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ical-parser.php';
-require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ota-sync-manager.php';
-require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ota-webhook-handler.php';
-require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ota-notifications.php';
-require_once ARRIENDO_FACIL_PLUGIN_DIR . 'admin/class-ota-ajax-handlers.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/billing/class-sri-config.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/billing/class-sri-audit.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/billing/class-sri-clave-acceso.php';
@@ -199,20 +193,12 @@ add_filter( 'upload_size_limit', 'arriendo_facil_max_upload_size' );
 add_filter( 'wp_max_upload_size', 'arriendo_facil_max_upload_size' );
 
 /**
- * Registers OTA sync cron jobs.
+ * Registers plugin cron jobs.
  */
 function arriendo_facil_register_cron_jobs() {
-	// OTA synchronization belongs only to the retired marketplace model.
-	if ( defined( 'AF_LEGACY_MODULES' ) && AF_LEGACY_MODULES ) {
-		add_action( 'af_sync_ota_availability', array( 'Arriendo_Facil_OTA_Sync_Manager', 'process_scheduled_sync' ) );
-		add_action( 'af_retry_ota_sync', array( 'Arriendo_Facil_OTA_Sync_Manager', 'process_retry_sync' ), 10, 2 );
-		if ( ! wp_next_scheduled( 'af_sync_ota_availability' ) ) {
-			wp_schedule_event( time(), 'every_30_minutes', 'af_sync_ota_availability' );
-		}
-	} else {
-		wp_clear_scheduled_hook( 'af_sync_ota_availability' );
-		wp_clear_scheduled_hook( 'af_retry_ota_sync' );
-	}
+	// Clear any OTA sync hooks left over from earlier versions.
+	wp_clear_scheduled_hook( 'af_sync_ota_availability' );
+	wp_clear_scheduled_hook( 'af_retry_ota_sync' );
 
 	// Daily purge of expired idempotency keys.
 	add_action( 'af_idempotency_purge', array( 'Arriendo_Facil_Idempotency', 'purge_expired' ) );
@@ -262,18 +248,6 @@ function arriendo_facil_register_cron_jobs() {
 	}
 }
 
-/**
- * Registers custom cron interval for every 30 minutes.
- */
-function arriendo_facil_add_cron_intervals( $schedules ) {
-	$schedules['every_30_minutes'] = array(
-		'interval' => 30 * MINUTE_IN_SECONDS,
-		'display' => esc_html__( 'Every 30 Minutes', 'arriendo-facil' ),
-	);
-
-	return $schedules;
-}
-add_filter( 'cron_schedules', 'arriendo_facil_add_cron_intervals' );
 
 /**
  * Initialises all plugin components.
@@ -302,7 +276,6 @@ function arriendo_facil_init() {
 		'Arriendo_Facil_Property_Trash_Relations',
 		'Arriendo_Facil_Plans',
 		'Arriendo_Facil_Plan_Billing',
-		'Arriendo_Facil_Cleaning_Service',
 		'Arriendo_Facil_Maintenance',
 		'Arriendo_Facil_Service_Providers',
 		'Arriendo_Facil_Lease',
@@ -347,16 +320,6 @@ function arriendo_facil_init() {
 		'Arriendo_Facil_Admin_Settings_Controller',
 		'Arriendo_Facil_Property_Admins_Controller',
 	);
-
-	// Captación/marketplace: sin catálogo público ni OTAs en el modelo de administración.
-	if ( defined( 'AF_LEGACY_MODULES' ) && AF_LEGACY_MODULES ) {
-		$components[] = 'Arriendo_Facil_Accommodation_Search_API';
-		$components[] = 'Arriendo_Facil_Owner_Register_API';
-		$components[] = 'Arriendo_Facil_OTA_Webhook_Handler';
-		$components[] = 'Arriendo_Facil_OTA_Notifications';
-		$components[] = 'Arriendo_Facil_OTA_AJAX_Handlers';
-		$components[] = 'Arriendo_Facil_Legacy_AI_Controller';
-	}
 
 	foreach ( $components as $component_class ) {
 		if ( class_exists( $component_class ) ) {

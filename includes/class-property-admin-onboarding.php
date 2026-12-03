@@ -48,15 +48,12 @@ class Arriendo_Facil_Property_Admin_Onboarding {
 		'af-buildings',
 		'af-meter-readings',
 		'af-maintenance',
-		'af-cleaning-requests',
 		'af-owner-contacts',
 		'af-guests',
 		'af-reviews',
 		'af-ai-settings',
 		'af-billing',
 		'af-billing-settings',
-		'af-ota-integrations',
-		'af-ota-sync-dashboard',
 	);
 
 	/**

@@ -447,7 +447,7 @@
 	 */
 	function initNoAutofill() {
 		var page = (new URLSearchParams(window.location.search).get('page') || '');
-		if (!/^af-(guests|leases|maintenance|calendar|property-admins|cleaning-requests|buildings|owner-contacts|reviews|catalog)$/.test(page)) { return; }
+		if (!/^af-(guests|leases|maintenance|calendar|property-admins|buildings|owner-contacts|reviews|catalog)$/.test(page)) { return; }
 
 		$$('.af-shell form, .af-modal').forEach(function (scope) {
 			if (scope.tagName === 'FORM' && !scope.hasAttribute('autocomplete')) { scope.setAttribute('autocomplete', 'off'); }

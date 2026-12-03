@@ -220,17 +220,6 @@ class Arriendo_Facil_Admin {
 		if ( defined( 'AF_LEGACY_MODULES' ) && AF_LEGACY_MODULES ) {
 			add_submenu_page(
 				'arriendo-facil',
-				__( 'Solicitudes de limpieza', 'arriendo-facil' ),
-				__( 'Solicitudes de limpieza', 'arriendo-facil' ),
-				'edit_posts',
-				'af-cleaning-requests',
-				array( $this, 'render_cleaning_requests' )
-			);
-		}
-
-		if ( defined( 'AF_LEGACY_MODULES' ) && AF_LEGACY_MODULES ) {
-			add_submenu_page(
-				'arriendo-facil',
 				__( 'Contactos de propietarios', 'arriendo-facil' ),
 				__( 'Contactos de propietarios', 'arriendo-facil' ),
 				'manage_options',
@@ -289,25 +278,6 @@ class Arriendo_Facil_Admin {
 		// pero no aparece en el menú.
 		remove_submenu_page( 'arriendo-facil', 'af-billing-settings' );
 
-		if ( defined( 'AF_LEGACY_MODULES' ) && AF_LEGACY_MODULES ) {
-			add_submenu_page(
-				'arriendo-facil',
-				__( 'Integraciones OTA', 'arriendo-facil' ),
-				__( 'Integraciones OTA', 'arriendo-facil' ),
-				'edit_posts',
-				'af-ota-integrations',
-				array( $this, 'render_ota_integrations' )
-			);
-
-			add_submenu_page(
-				'arriendo-facil',
-				__( 'Panel de Sincronización OTA', 'arriendo-facil' ),
-				__( 'Sincronización OTA', 'arriendo-facil' ),
-				'manage_options',
-				'af-ota-sync-dashboard',
-				array( $this, 'render_ota_sync_dashboard' )
-			);
-		}
 	}
 
 	/**
@@ -326,11 +296,8 @@ class Arriendo_Facil_Admin {
 		remove_menu_page( 'edit.php?post_type=residencia' );
 
 		// Ocultar subpáginas que el propietario no necesita ver.
-		remove_submenu_page( 'arriendo-facil', 'edit.php?post_type=cleaning_service' );
 		remove_submenu_page( 'arriendo-facil', 'af-owner-contacts' );
 		remove_submenu_page( 'arriendo-facil', 'af-ai-settings' );
-		remove_submenu_page( 'arriendo-facil', 'af-ota-integrations' );
-		remove_submenu_page( 'arriendo-facil', 'af-ota-sync-dashboard' );
 	}
 
 	/**
@@ -351,7 +318,6 @@ class Arriendo_Facil_Admin {
 		remove_menu_page( 'themes.php' );
 		remove_menu_page( 'options-general.php' );
 		remove_menu_page( 'edit.php?post_type=accommodation' );
-		remove_menu_page( 'edit.php?post_type=cleaning_service' );
 		remove_menu_page( 'arriendo-facil' );
 	}
 
@@ -2108,13 +2074,11 @@ array(
 
 		$accommodation_count = (int) wp_count_posts( 'accommodation' )->publish;
 		$active_leases       = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}af_leases WHERE status = 'active' AND deleted_at IS NULL" );
-		$pending_cleaning    = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}af_cleaning_requests WHERE status = 'pending'" );
 		$pending_queue       = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}af_interest_queue WHERE status = 'pending'" );
 
-		$panel_url    = admin_url( 'admin.php?page=arriendo-facil' );
-		$leases_url   = admin_url( 'admin.php?page=af-leases' );
-		$cleaning_url = admin_url( 'admin.php?page=af-cleaning-requests' );
-		$guests_url   = admin_url( 'admin.php?page=af-guests' );
+		$panel_url  = admin_url( 'admin.php?page=arriendo-facil' );
+		$leases_url = admin_url( 'admin.php?page=af-leases' );
+		$guests_url = admin_url( 'admin.php?page=af-guests' );
 		$new_url      = admin_url( 'post-new.php?post_type=accommodation' );
 		?>
 		<div class="af-dash-widget">
@@ -2137,10 +2101,6 @@ array(
 				<a class="af-dash-widget__stat" href="<?php echo esc_url( $leases_url ); ?>">
 					<span class="af-dash-widget__stat-label"><?php esc_html_e( 'Contratos activos', 'arriendo-facil' ); ?></span>
 					<span class="af-dash-widget__stat-value"><?php echo esc_html( number_format_i18n( $active_leases ) ); ?></span>
-				</a>
-				<a class="af-dash-widget__stat <?php echo $pending_cleaning > 0 ? 'af-dash-widget__stat--attention' : ''; ?>" href="<?php echo esc_url( $cleaning_url ); ?>">
-					<span class="af-dash-widget__stat-label"><?php esc_html_e( 'Limpiezas pendientes', 'arriendo-facil' ); ?></span>
-					<span class="af-dash-widget__stat-value"><?php echo esc_html( number_format_i18n( $pending_cleaning ) ); ?></span>
 				</a>
 				<a class="af-dash-widget__stat <?php echo $pending_queue > 0 ? 'af-dash-widget__stat--attention' : ''; ?>" href="<?php echo esc_url( $guests_url ); ?>">
 					<span class="af-dash-widget__stat-label"><?php esc_html_e( 'Huéspedes por aprobar', 'arriendo-facil' ); ?></span>
@@ -2547,7 +2507,6 @@ array(
 			array(
 				'ajaxUrl'            => admin_url( 'admin-ajax.php' ),
 				'leaseNonce'         => wp_create_nonce( 'af_lease_nonce' ),
-				'cleaningNonce'      => wp_create_nonce( 'af_cleaning_request_nonce' ),
 				'ownerContactNonce'  => wp_create_nonce( 'af_owner_contact_nonce' ),
 				'ownerMaxFileBytes'  => min( wp_convert_hr_to_bytes( ini_get( 'upload_max_filesize' ) ), 10 * 1024 * 1024 ),
 				'ownerMaxTotalBytes' => $php_post_max_bytes,
@@ -2774,19 +2733,6 @@ array(
 				'nonce'         => wp_create_nonce( 'af_location_nonce' ),
 			) );
 
-			// OTA Sync
-			$sync_js_path = ARRIENDO_FACIL_PLUGIN_DIR . 'assets/js/admin-ota-sync.js';
-			wp_enqueue_script(
-				'af-ota-sync',
-				ARRIENDO_FACIL_PLUGIN_URL . 'assets/js/admin-ota-sync.js',
-				array( 'jquery', 'af-admin' ),
-				file_exists( $sync_js_path ) ? (string) filemtime( $sync_js_path ) : ARRIENDO_FACIL_VERSION,
-				true
-			);
-
-			wp_localize_script( 'af-ota-sync', 'afOtaSync', array(
-				'nonce' => wp_create_nonce( 'af_ota_nonce' ),
-			) );
 		}
 	}
 
@@ -2891,13 +2837,6 @@ array(
 	}
 
 	/**
-	 * Renders the cleaning requests admin page.
-	 */
-	public function render_cleaning_requests() {
-		include ARRIENDO_FACIL_PLUGIN_DIR . 'admin/views/cleaning-requests.php';
-	}
-
-	/**
 	 * Renders the owner contacts admin page.
 	 */
 	public function render_owner_contacts() {
@@ -2947,26 +2886,6 @@ array(
 	public function render_billing_settings() {
 		wp_safe_redirect( admin_url( 'admin.php?page=af-billing&tab=sri' ) );
 		exit;
-	}
-
-	/**
-	 * Renders OTA Integrations settings page.
-	 */
-	public function render_ota_integrations() {
-		if ( ! current_user_can( 'edit_posts' ) ) {
-			wp_die( esc_html__( 'No tienes permisos para acceder a esta página.', 'arriendo-facil' ) );
-		}
-		include ARRIENDO_FACIL_PLUGIN_DIR . 'admin/views/ota-integrations-settings.php';
-	}
-
-	/**
-	 * Renders the OTA Sync Dashboard page.
-	 */
-	public function render_ota_sync_dashboard() {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'No tienes permisos para acceder a esta página.', 'arriendo-facil' ) );
-		}
-		include ARRIENDO_FACIL_PLUGIN_DIR . 'admin/views/ota-sync-dashboard.php';
 	}
 
 	/**

@@ -84,8 +84,6 @@ class Arriendo_Facil_Crypto_Migration {
 
 		$counts['sri_log'] = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}af_sri_log WHERE request_payload REGEXP '^ENC[12]:' OR response_payload REGEXP '^ENC[12]:'" ); // phpcs:ignore WordPress.DB.PreparedSQL
 
-		$counts['ota'] = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}af_ota_credentials WHERE api_key_encrypted <> '' AND api_key_encrypted NOT LIKE 'ENC3:%'" ); // phpcs:ignore WordPress.DB.PreparedSQL
-
 		return $counts;
 	}
 
@@ -273,21 +271,6 @@ class Arriendo_Facil_Crypto_Migration {
 		// 4. Stored invoice XML and SRI log payloads.
 		$converted += self::rekey_text_columns( $p . 'af_electronic_invoices', 'id', array( 'xml_firmado', 'xml_autorizacion' ), $failed );
 		$converted += self::rekey_text_columns( $p . 'af_sri_log', 'id', array( 'request_payload', 'response_payload' ), $failed );
-
-		// 5. OTA credentials.
-		$ota = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, api_key_encrypted FROM {$p}af_ota_credentials WHERE api_key_encrypted <> '' AND api_key_encrypted NOT LIKE 'ENC3:%%' LIMIT %d", self::BATCH ) ); // phpcs:ignore WordPress.DB.PreparedSQL
-		foreach ( $ota as $row ) {
-			$sealed = Arriendo_Facil_OTA_Credentials::rekey_stored( (string) $row->api_key_encrypted );
-			if ( '' === $sealed ) {
-				++$failed;
-				continue;
-			}
-			if ( false === $wpdb->update( $p . 'af_ota_credentials', array( 'api_key_encrypted' => $sealed ), array( 'id' => (int) $row->id ) ) ) {
-				++$failed;
-			} else {
-				++$converted;
-			}
-		}
 
 		return array(
 			'converted' => $converted,

@@ -233,11 +233,28 @@ class Arriendo_Facil_Guest_Admin_Controller {
 		}
 
 		if ( $inserted ) {
-			$guest_id      = $reactivate_id ? $reactivate_id : (int) $wpdb->insert_id;
-				Arriendo_Facil_Consent::record( 'tenant_record', get_current_user_id(), 'guest', $guest_id );
+			$guest_id = $reactivate_id ? $reactivate_id : (int) $wpdb->insert_id;
+			Arriendo_Facil_Consent::record( 'tenant_record', get_current_user_id(), 'guest', $guest_id );
 			$upload_result = Arriendo_Facil_Guest::upload_guest_documents( $guest_id );
 
 			if ( is_wp_error( $upload_result ) ) {
+				// Revierte el registro para que el usuario pueda reintentar con el
+				// mismo correo sin quedar bloqueado por duplicado.
+				if ( $reactivate_id ) {
+					// Restaura el soft-delete que tenía antes de la reactivación.
+					$wpdb->update(
+						$wpdb->prefix . 'af_guests',
+						array(
+							'deleted_at' => current_time( 'mysql' ),
+							'deleted_by' => get_current_user_id(),
+						),
+						array( 'id' => $reactivate_id ),
+						array( '%s', '%d' ),
+						array( '%d' )
+					);
+				} else {
+					$wpdb->delete( $wpdb->prefix . 'af_guests', array( 'id' => $guest_id ), array( '%d' ) );
+				}
 				wp_send_json_error( array( 'message' => $upload_result->get_error_message() ) );
 			}
 

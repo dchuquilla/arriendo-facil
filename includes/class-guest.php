@@ -396,8 +396,20 @@ class Arriendo_Facil_Guest {
 				return $rollback( new WP_Error( 'af_guest_pdf_upload_too_large', __( 'El PDF del huesped supera el tamano maximo (10 MB).', 'arriendo-facil' ) ) );
 			}
 
+			// Verificación por magic bytes primero: más confiable en hostings donde
+			// finfo retorna application/octet-stream para PDFs válidos.
+			$fh     = @fopen( $file_data['tmp_name'], 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors
+			$header = $fh ? fread( $fh, 4 ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
+			if ( $fh ) {
+				fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+			}
+			if ( '%PDF' !== $header ) {
+				return $rollback( new WP_Error( 'af_guest_pdf_invalid_type', __( 'Solo se permiten archivos PDF para documentos del huesped.', 'arriendo-facil' ) ) );
+			}
+			// wp_check_filetype_and_ext como capa secundaria: solo rechaza si devuelve
+			// un tipo explícito distinto de pdf (ext vacío = finfo no disponible, se ignora).
 			$checked = wp_check_filetype_and_ext( $file_data['tmp_name'], $file_data['name'], array( 'pdf' => 'application/pdf' ) );
-			if ( 'pdf' !== (string) $checked['ext'] ) {
+			if ( '' !== (string) $checked['ext'] && 'pdf' !== (string) $checked['ext'] ) {
 				return $rollback( new WP_Error( 'af_guest_pdf_invalid_type', __( 'Solo se permiten archivos PDF para documentos del huesped.', 'arriendo-facil' ) ) );
 			}
 

@@ -794,6 +794,9 @@ body.post-type-cleaning_service .page-title-action:focus {
 	border-radius: 999px;
 	pointer-events: none;
 	white-space: nowrap;
+	max-width: calc(100% - 24px);
+	overflow: hidden;
+	text-overflow: ellipsis;
 	transition: opacity 0.4s;
 }
 

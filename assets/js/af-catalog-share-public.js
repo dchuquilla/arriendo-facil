@@ -340,8 +340,15 @@
 			}
 
 			function go( index ) {
+				var cw = track.clientWidth;
+				if ( ! cw ) { return; }
 				var next = ( index + total ) % total;
-				track.scrollTo( { left: next * track.clientWidth, behavior: 'smooth' } );
+				var target = next * cw;
+				if ( 'scrollBehavior' in document.documentElement.style ) {
+					track.scrollTo( { left: target, behavior: 'smooth' } );
+				} else {
+					track.scrollLeft = target;
+				}
 			}
 
 			carousel.querySelector( '[data-af-cs-prev]' ).addEventListener( 'click', function ( e ) {

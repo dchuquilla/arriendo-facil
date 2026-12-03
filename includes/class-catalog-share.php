@@ -114,6 +114,8 @@ class Arriendo_Facil_Catalog_Share {
 			$GLOBALS['af_catalog_share_not_found'] = true;
 			$GLOBALS['af_catalog_share_token']     = '';
 
+			nocache_headers();
+
 			return $this->public_template_path();
 		}
 
@@ -121,6 +123,8 @@ class Arriendo_Facil_Catalog_Share {
 		$GLOBALS['af_catalog_share_catalog']   = $catalog;
 		$GLOBALS['af_catalog_share_not_found'] = false;
 		$GLOBALS['af_catalog_share_token']     = $token;
+
+		nocache_headers();
 
 		return $this->public_template_path();
 	}

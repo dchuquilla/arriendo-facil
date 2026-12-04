@@ -118,7 +118,7 @@ class Arriendo_Facil_Property_Admins_Controller {
 						$site_name
 					),
 					'details' => array(
-						__( 'Usuario', 'arriendo-facil' )            => $user_login,
+						__( 'Usuario (correo)', 'arriendo-facil' )    => self::mask_email( $email ),
 						__( 'Contraseña temporal', 'arriendo-facil' ) => $temp_password,
 					),
 					'notice' => array(
@@ -206,7 +206,7 @@ class Arriendo_Facil_Property_Admins_Controller {
 						$site_name
 					),
 					'details' => array(
-						__( 'Usuario', 'arriendo-facil' )            => $user->user_login,
+						__( 'Usuario (correo)', 'arriendo-facil' )    => self::mask_email( $user->user_email ),
 						__( 'Contraseña temporal', 'arriendo-facil' ) => $temp_password,
 					),
 					'notice' => array(
@@ -376,6 +376,26 @@ class Arriendo_Facil_Property_Admins_Controller {
 		if ( $user instanceof WP_User ) {
 			delete_user_meta( $user->ID, self::MUST_CHANGE_META );
 		}
+	}
+
+	/**
+	 * Masks an email address for display: shows the first 3 characters of
+	 * the local part and replaces the rest with asterisks, keeping the
+	 * domain intact. Example: arriendo@gmail.com → arr*******@gmail.com
+	 *
+	 * @param string $email Email address to mask.
+	 * @return string
+	 */
+	private static function mask_email( $email ) {
+		$at = strpos( $email, '@' );
+		if ( false === $at ) {
+			return $email;
+		}
+		$local  = substr( $email, 0, $at );
+		$domain = substr( $email, $at );
+		$show   = min( 3, strlen( $local ) );
+
+		return substr( $local, 0, $show ) . str_repeat( '*', max( 0, strlen( $local ) - $show ) ) . $domain;
 	}
 
 	/**

@@ -21,6 +21,7 @@ class Arriendo_Facil_Property_Admins_Controller {
 
 	public function __construct() {
 		add_action( 'wp_ajax_af_create_property_admin', array( $this, 'ajax_create_property_admin' ) );
+		add_action( 'wp_ajax_af_resend_credentials', array( $this, 'ajax_resend_credentials' ) );
 		add_action( 'wp_ajax_af_set_property_admin_status', array( $this, 'ajax_set_property_admin_status' ) );
 		add_action( 'wp_ajax_af_delete_property_admin', array( $this, 'ajax_delete_property_admin' ) );
 		add_action( 'admin_init', array( $this, 'require_password_change' ), 1 );
@@ -140,6 +141,93 @@ class Arriendo_Facil_Property_Admins_Controller {
 					: __( 'Gestor de propiedades creado. No se pudo enviar el correo — comparte las credenciales por un canal seguro.', 'arriendo-facil' ),
 				'user_id'    => $user_id,
 				'username'   => $user_login,
+				'password'   => $temp_password,
+				'email_sent' => $email_sent,
+			)
+		);
+	}
+
+	/**
+	 * AJAX: generates a new temporary password and (re)sends the welcome
+	 * email to a manager who has not yet changed their initial password.
+	 * Only available while the MUST_CHANGE_META flag is still set.
+	 *
+	 * @return void
+	 */
+	public function ajax_resend_credentials() {
+		check_ajax_referer( 'af_property_admin_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permiso denegado.', 'arriendo-facil' ) ), 403 );
+		}
+
+		$user_id = isset( $_POST['user_id'] ) ? absint( wp_unslash( $_POST['user_id'] ) ) : 0;
+		if ( ! $user_id ) {
+			wp_send_json_error( array( 'message' => __( 'Datos inválidos.', 'arriendo-facil' ) ), 400 );
+		}
+
+		$user = get_userdata( $user_id );
+		if ( ! $user || ! in_array( 'af_property_admin', (array) $user->roles, true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Gestor no encontrado.', 'arriendo-facil' ) ), 404 );
+		}
+
+		if ( ! get_user_meta( $user_id, self::MUST_CHANGE_META, true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Este gestor ya cambió su contraseña. No es posible reenviar credenciales temporales.', 'arriendo-facil' ) ), 409 );
+		}
+
+		$temp_password = wp_generate_password( 14, true, true );
+		wp_set_password( $temp_password, $user_id );
+		update_user_meta( $user_id, self::MUST_CHANGE_META, 1 );
+
+		$contact_name = (string) get_user_meta( $user_id, 'af_contact_name', true );
+		$login_url    = wp_login_url();
+		$site_name    = get_bloginfo( 'name' );
+		$email_sent   = false;
+
+		if ( class_exists( 'Arriendo_Facil_Email' ) ) {
+			$email_sent = Arriendo_Facil_Email::send(
+				$user->user_email,
+				sprintf(
+					/* translators: %s: site name */
+					__( 'Tus credenciales de acceso en %s', 'arriendo-facil' ),
+					$site_name
+				),
+				array(
+					'preheader' => __( 'Tu contraseña temporal ha sido actualizada.', 'arriendo-facil' ),
+					'title'     => __( 'Acceso a Arriendo Fácil', 'arriendo-facil' ),
+					'greeting'  => sprintf(
+						/* translators: %s: contact name */
+						__( 'Hola %s,', 'arriendo-facil' ),
+						'' !== $contact_name ? $contact_name : $user->user_login
+					),
+					'body_text' => sprintf(
+						/* translators: %s: site name */
+						__( 'El administrador de la plataforma ha generado nuevas credenciales de acceso para tu cuenta en %s.', 'arriendo-facil' ),
+						$site_name
+					),
+					'details' => array(
+						__( 'Usuario', 'arriendo-facil' )            => $user->user_login,
+						__( 'Contraseña temporal', 'arriendo-facil' ) => $temp_password,
+					),
+					'notice' => array(
+						'type' => 'warning',
+						'text' => __( 'Por seguridad, deberás cambiar esta contraseña la primera vez que ingreses.', 'arriendo-facil' ),
+					),
+					'button' => array(
+						'label' => __( 'Ingresar ahora', 'arriendo-facil' ),
+						'url'   => $login_url,
+					),
+				),
+				Arriendo_Facil_Email::CAT_TRANSACTIONAL
+			);
+		}
+
+		wp_send_json_success(
+			array(
+				'message'    => $email_sent
+					? __( 'Credenciales reenviadas al correo del gestor.', 'arriendo-facil' )
+					: __( 'No se pudo enviar el correo — comparte las credenciales por un canal seguro.', 'arriendo-facil' ),
+				'username'   => $user->user_login,
 				'password'   => $temp_password,
 				'email_sent' => $email_sent,
 			)

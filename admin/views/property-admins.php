@@ -118,9 +118,10 @@ foreach ( $property_admins as $admin_user ) {
 		'identity_match'   => $identity_match ? $identity_match : 'not_checked',
 		'doc_count'        => $doc_count,
 		'needs_review'     => $needs_review,
-		'doc_notes'        => get_user_meta( $user_id, 'af_admin_doc_notes', true ),
-		'verified_by'      => $verified_by,
-		'verified_at'      => $verified_at,
+		'doc_notes'            => get_user_meta( $user_id, 'af_admin_doc_notes', true ),
+		'verified_by'          => $verified_by,
+		'verified_at'          => $verified_at,
+		'must_change_password' => (bool) get_user_meta( $user_id, Arriendo_Facil_Property_Admins_Controller::MUST_CHANGE_META, true ),
 	);
 }
 
@@ -396,6 +397,11 @@ $totals_platform = array(
 								<button type="button" class="button af-btn--danger af-delete-license" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>" data-user-email="<?php echo esc_attr( $admin_user->user_email ); ?>">
 									<?php esc_html_e( 'Eliminar', 'arriendo-facil' ); ?>
 								</button>
+								<?php if ( $row['must_change_password'] ) : ?>
+									<button type="button" class="button af-resend-credentials" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-email="<?php echo esc_attr( $admin_user->user_email ); ?>" title="<?php esc_attr_e( 'Aún no ha ingresado por primera vez', 'arriendo-facil' ); ?>">
+										<?php esc_html_e( 'Reenviar acceso', 'arriendo-facil' ); ?>
+									</button>
+								<?php endif; ?>
 								<?php if ( $needs_review ) : ?>
 									<button type="button" class="button af-review-admin" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>">
 										<?php esc_html_e( 'Revisar', 'arriendo-facil' ); ?>
@@ -816,6 +822,41 @@ $totals_platform = array(
 					btn.disabled = false;
 					window.afNotify((res && res.data && res.data.message) ? res.data.message : 'Error');
 				}
+			});
+		});
+	});
+
+	document.querySelectorAll('.af-resend-credentials').forEach(function (btn) {
+		btn.addEventListener('click', function () {
+			const email = btn.dataset.userEmail || '';
+			if (!window.confirm(
+				'<?php echo esc_js( __( 'Se generará una nueva contraseña temporal y se enviará al correo:', 'arriendo-facil' ) ); ?>' +
+				'\n' + email + '\n\n' +
+				'<?php echo esc_js( __( '¿Continuar?', 'arriendo-facil' ) ); ?>'
+			)) { return; }
+
+			btn.disabled = true;
+			const originalLabel = btn.textContent;
+			btn.textContent = '<?php echo esc_js( __( 'Enviando…', 'arriendo-facil' ) ); ?>';
+
+			post('af_resend_credentials', { user_id: btn.dataset.userId }).then(function (res) {
+				btn.disabled = false;
+				btn.textContent = originalLabel;
+				if (res && res.success) {
+					if (typeof window.afNotify === 'function') {
+						window.afNotify(res.data.message);
+					}
+					if (res.data.username && res.data.password && typeof showCreds === 'function') {
+						showCreds(res.data.username, res.data.password);
+						if (credsBox) { credsBox.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+					}
+				} else {
+					window.afNotify((res && res.data && res.data.message) ? res.data.message : '<?php echo esc_js( __( 'Error inesperado.', 'arriendo-facil' ) ); ?>');
+				}
+			}).catch(function () {
+				btn.disabled = false;
+				btn.textContent = originalLabel;
+				window.afNotify('<?php echo esc_js( __( 'Error de red. Intenta nuevamente.', 'arriendo-facil' ) ); ?>');
 			});
 		});
 	});

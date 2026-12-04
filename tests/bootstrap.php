@@ -298,6 +298,62 @@ if ( ! function_exists( 'wp_remote_retrieve_response_code' ) ) {
 	}
 }
 
+// ── Shared exception for wp_send_json_error/success stubs ───────────────────
+//
+// All test files that call wp_send_json_error/success expect to catch a
+// specific exception type: AF_JsonError (RegistrationFormTest), AF_T_Json
+// (security tests), or \Throwable with $success/$payload checks
+// (ServiceDueDatesTest). Defining one class with all required properties and
+// aliasing it to every name prevents the "wrong exception type" problem that
+// occurs when different test files win the function_exists() race.
+//
+if ( ! class_exists( 'AF_Json_Response' ) ) {
+	class AF_Json_Response extends \RuntimeException {
+		/** @var bool  True for json_success, false for json_error. */
+		public $ok;
+		/** @var bool  Alias of $ok, for callers that check ->success. */
+		public $success;
+		/** @var mixed Data payload passed to the WP function. */
+		public $data;
+		/** @var int|null HTTP status code. */
+		public $status;
+		/** @var array  ['success' => bool, 'data' => mixed] */
+		public $payload;
+
+		public function __construct( $ok, $data = null, $status_code = null ) {
+			$this->ok      = (bool) $ok;
+			$this->success = (bool) $ok;
+			$this->data    = $data;
+			$this->status  = $status_code;
+			$this->payload = array( 'success' => (bool) $ok, 'data' => $data );
+			parent::__construct( $ok ? 'wp_send_json_success' : 'wp_send_json_error' );
+		}
+	}
+}
+
+// Aliases so every test file's catch clause works regardless of load order.
+if ( ! class_exists( 'AF_JsonError' ) ) {
+	class_alias( 'AF_Json_Response', 'AF_JsonError' );
+}
+if ( ! class_exists( 'AF_JsonSuccess' ) ) {
+	class_alias( 'AF_Json_Response', 'AF_JsonSuccess' );
+}
+if ( ! class_exists( 'AF_T_Json' ) ) {
+	class_alias( 'AF_Json_Response', 'AF_T_Json' );
+}
+
+if ( ! function_exists( 'wp_send_json_error' ) ) {
+	function wp_send_json_error( $data = null, $status_code = null ) {
+		throw new \AF_Json_Response( false, $data, $status_code );
+	}
+}
+
+if ( ! function_exists( 'wp_send_json_success' ) ) {
+	function wp_send_json_success( $data = null, $status_code = null ) {
+		throw new \AF_Json_Response( true, $data, $status_code );
+	}
+}
+
 // Load classes under test.
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ai-service.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/billing/class-sri-config.php';

@@ -615,6 +615,9 @@
         } )
             .done( function ( response ) {
                 if ( response && response.success ) {
+					var msg = response.data && response.data.message ? response.data.message : 'Propietario registrado correctamente.';
+					var emailSent = ! response.data || response.data.email_sent !== false;
+
                     if ( isNewMode && formEl ) {
 						refreshOwnerContactsTable();
 						formEl.reset();
@@ -635,7 +638,7 @@
 							legalNoRadio.dispatchEvent( new Event( 'change' ) );
 						}
 
-						showOwnerContactNotice( 'success', 'Propietario registrado correctamente.' );
+						showOwnerContactNotice( emailSent ? 'success' : 'warning', msg );
 						return;
 					}
 
@@ -772,7 +775,8 @@
 
 		var noticeEl = document.createElement( 'div' );
 		noticeEl.id = 'af-owner-contact-runtime-notice';
-		noticeEl.className = 'notice is-dismissible ' + ( type === 'success' ? 'notice-success' : 'notice-error' );
+		var noticeType = type === 'success' ? 'notice-success' : ( type === 'warning' ? 'notice-warning' : 'notice-error' );
+		noticeEl.className = 'notice is-dismissible ' + noticeType;
 		noticeEl.innerHTML = '<p>' + text + '</p>';
 
 		var cardEl = formEl.closest( '.card' );

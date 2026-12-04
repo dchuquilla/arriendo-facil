@@ -844,7 +844,7 @@ $totals_platform = array(
 				btn.textContent = originalLabel;
 				if (res && res.success) {
 					if (typeof window.afNotify === 'function') {
-						window.afNotify(res.data.message);
+						window.afNotify(res.data.message, 'success');
 					}
 					if (res.data.username && res.data.password && typeof showCreds === 'function') {
 						showCreds(res.data.username, res.data.password);

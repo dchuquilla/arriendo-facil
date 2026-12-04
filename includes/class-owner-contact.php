@@ -320,6 +320,8 @@ class Arriendo_Facil_Owner_Contact {
  /** links for emails */
 		$reset_key = get_password_reset_key( $user );
 		if ( is_wp_error( $reset_key ) ) {
+			$this->delete_wp_user( (int) $user->ID );
+
 			if ( $is_xhr ) {
 				wp_send_json_error( array( 'message' => $reset_key->get_error_message() ) );
 			}
@@ -371,6 +373,11 @@ class Arriendo_Facil_Owner_Contact {
 			do_action( 'af_owner_contact_saved', $contact_id, (int) $user->ID );
 
 			if ( $this->last_upload_error instanceof WP_Error ) {
+				// Roll back both the contact row and the WP user so the admin
+				// can retry the registration with the same e-mail address.
+				$wpdb->delete( $wpdb->prefix . 'af_owner_contacts', array( 'id' => $contact_id ), array( '%d' ) );
+				$this->delete_wp_user( (int) $user->ID );
+
 				if ( $is_xhr ) {
 					wp_send_json_error( array( 'message' => $this->last_upload_error->get_error_message() ) );
 				}
@@ -379,28 +386,19 @@ class Arriendo_Facil_Owner_Contact {
 				exit;
 			}
 
+			update_user_meta( (int) $user->ID, 'af_owner_account_status', 'inactive' );
+
 			$mail_result = $this->send_owner_activation_email(
 				$owner_email,
 				$subject,
 				$reset_url
 			);
 
-			if ( is_wp_error( $mail_result ) ) {
-				if ( $is_xhr ) {
-					wp_send_json_error(
-						array(
-							'message' => $mail_result->get_error_message(),
-						)
-					);
-				}
+			// Email failure is non-fatal: the account and documents are already
+			// saved. The super admin sees a warning and can resend manually.
+			$email_sent = ! is_wp_error( $mail_result );
 
-				wp_safe_redirect( $redirect_to );
-				exit;
-			}
-
-			update_user_meta( (int) $user->ID, 'af_owner_account_status', 'inactive' );
-
-			$contact    = $wpdb->get_row(
+			$contact = $wpdb->get_row(
 				$wpdb->prepare(
 					"SELECT *
 					 FROM {$wpdb->prefix}af_owner_contacts
@@ -418,11 +416,15 @@ class Arriendo_Facil_Owner_Contact {
 			if ( $is_xhr ) {
 				wp_send_json_success(
 					array(
-						'id'          => $contact_id,
-						'redirect_to' => $redirect_to,
-						'contact'     => $contact,
-						'account_status' => 'inactive',
+						'id'                 => $contact_id,
+						'redirect_to'        => $redirect_to,
+						'contact'            => $contact,
+						'account_status'     => 'inactive',
 						'uploaded_documents' => $this->uploaded_document_ids,
+						'email_sent'         => $email_sent,
+						'message'            => $email_sent
+							? __( 'Propietario registrado. Se envió el correo de activación.', 'arriendo-facil' )
+							: __( 'Propietario registrado. No se pudo enviar el correo de activación — compártele el enlace por un canal seguro.', 'arriendo-facil' ),
 					)
 				);
 			}
@@ -430,6 +432,9 @@ class Arriendo_Facil_Owner_Contact {
 			wp_safe_redirect( $redirect_to );
 			exit;
 		}
+
+		// wpdb->insert failed: the WP user was already created, roll it back.
+		$this->delete_wp_user( (int) $user->ID );
 
 		if ( $is_xhr ) {
 			wp_send_json_error(
@@ -1137,6 +1142,22 @@ class Arriendo_Facil_Owner_Contact {
 
 	private function normalize_owner_document( $type, $value ) {
 		return AF_Text_Normalizer::document( (string) $type, (string) $value );
+	}
+
+	/**
+	 * Deletes a WordPress user created during a failed registration so the
+	 * same e-mail address can be used in a subsequent attempt.
+	 *
+	 * @param int $user_id WordPress user ID to remove.
+	 */
+	private function delete_wp_user( $user_id ) {
+		if ( ! $user_id ) {
+			return;
+		}
+		if ( ! function_exists( 'wp_delete_user' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+		}
+		wp_delete_user( $user_id );
 	}
 
 	private function generate_unique_login( $base_login, $owner_id ) {

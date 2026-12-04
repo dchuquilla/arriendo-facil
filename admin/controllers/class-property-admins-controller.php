@@ -31,9 +31,10 @@ class Arriendo_Facil_Property_Admins_Controller {
 
 	/**
 	 * AJAX: creates a property-admin (subadmin) account — a license sold to
-	 * a property-management company. No email is sent; the temporary
-	 * password is returned once in the response for the super admin to hand
-	 * over manually (WhatsApp, in person, etc.).
+	 * a property-management company. A welcome email with the temporary
+	 * credentials is sent to the manager; the password is also returned in
+	 * the response so the super admin can share it over a secondary channel
+	 * if the email does not arrive.
 	 *
 	 * @return void
 	 */
@@ -87,15 +88,60 @@ class Arriendo_Facil_Property_Admins_Controller {
 		update_user_meta( $user_id, 'af_signup_source', 'manual' );
 		update_user_meta( $user_id, 'af_admin_email_verified', 1 );
 		update_user_meta( $user_id, 'af_admin_doc_status', 'manual' );
-		// The temporary password travels over chat/WhatsApp: it must be replaced on first login.
+		// The temporary password must be replaced on first login.
 		update_user_meta( $user_id, self::MUST_CHANGE_META, 1 );
+
+		$login_url   = wp_login_url();
+		$site_name   = get_bloginfo( 'name' );
+		$email_sent  = false;
+
+		if ( class_exists( 'Arriendo_Facil_Email' ) ) {
+			$email_sent = Arriendo_Facil_Email::send(
+				$email,
+				sprintf(
+					/* translators: %s: site name */
+					__( 'Tu cuenta en %s está lista', 'arriendo-facil' ),
+					$site_name
+				),
+				array(
+					'preheader' => __( 'Ya puedes ingresar con tus credenciales temporales.', 'arriendo-facil' ),
+					'title'     => __( 'Bienvenido a Arriendo Fácil', 'arriendo-facil' ),
+					'greeting'  => sprintf(
+						/* translators: %s: contact name */
+						__( 'Hola %s,', 'arriendo-facil' ),
+						'' !== $contact_name ? $contact_name : $user_login
+					),
+					'body_text' => sprintf(
+						/* translators: %s: site name */
+						__( 'Tu cuenta de gestor de propiedades en %s ha sido creada. A continuación encontrarás tus credenciales de acceso temporal.', 'arriendo-facil' ),
+						$site_name
+					),
+					'details' => array(
+						__( 'Usuario', 'arriendo-facil' )            => $user_login,
+						__( 'Contraseña temporal', 'arriendo-facil' ) => $temp_password,
+					),
+					'notice' => array(
+						'type' => 'warning',
+						'text' => __( 'Por seguridad, deberás cambiar esta contraseña la primera vez que ingreses.', 'arriendo-facil' ),
+					),
+					'button' => array(
+						'label' => __( 'Ingresar ahora', 'arriendo-facil' ),
+						'url'   => $login_url,
+					),
+				),
+				Arriendo_Facil_Email::CAT_TRANSACTIONAL
+			);
+		}
 
 		wp_send_json_success(
 			array(
-				'message'  => __( 'Gestor de propiedades creado. Comparte estas credenciales por un canal seguro (no se envía correo).', 'arriendo-facil' ),
-				'user_id'  => $user_id,
-				'username' => $user_login,
-				'password' => $temp_password,
+				'message'    => $email_sent
+					? __( 'Gestor de propiedades creado. Se envió el correo con las credenciales. Puedes compartirlas también por un canal secundario.', 'arriendo-facil' )
+					: __( 'Gestor de propiedades creado. No se pudo enviar el correo — comparte las credenciales por un canal seguro.', 'arriendo-facil' ),
+				'user_id'    => $user_id,
+				'username'   => $user_login,
+				'password'   => $temp_password,
+				'email_sent' => $email_sent,
 			)
 		);
 	}

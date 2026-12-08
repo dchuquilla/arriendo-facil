@@ -389,7 +389,10 @@ class Arriendo_Facil_Guest {
 			}
 
 			if ( UPLOAD_ERR_OK !== $file_error ) {
-				return $rollback( new WP_Error( 'af_guest_pdf_upload_error', __( 'No se pudo subir uno de los documentos PDF del huesped.', 'arriendo-facil' ) ) );
+				$upload_message = in_array( $file_error, array( UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE ), true )
+					? __( 'Uno de los PDF supera el tamaño que acepta el servidor. Compruébalo con tu administrador o intenta con un archivo más liviano.', 'arriendo-facil' )
+					: __( 'No se pudo subir uno de los documentos PDF del huesped.', 'arriendo-facil' );
+				return $rollback( new WP_Error( 'af_guest_pdf_upload_error', $upload_message ) );
 			}
 
 			if ( ! empty( $file_data['size'] ) && (int) $file_data['size'] > ( 10 * 1024 * 1024 ) ) {

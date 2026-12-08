@@ -139,10 +139,6 @@ $missing_guest_docs  = class_exists( 'Arriendo_Facil_Document_Verification' )
 	: array();
 $missing_guest_labels = array();
 foreach ( $missing_guest_docs as $missing_doc_type ) {
-	if ( Arriendo_Facil_Document_Verification::INCOME_PROOF === $missing_doc_type ) {
-		$missing_guest_labels[] = Arriendo_Facil_Document_Verification::income_proof_label();
-		continue;
-	}
 	$missing_guest_labels[] = isset( $required_guest_docs[ $missing_doc_type ] )
 		? $required_guest_docs[ $missing_doc_type ]
 		: $missing_doc_type;

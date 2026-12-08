@@ -150,6 +150,7 @@
 
 			var fields = identity();
 			fields.code = code;
+			fields.remember = codeForm.querySelector('[data-tp-remember]').checked ? '1' : '0';
 			busy(codeForm, true, i18n.verifying);
 			post('af_tpa_verify', fields).then(function (res) {
 				if (res.success) {

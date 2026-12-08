@@ -539,7 +539,7 @@ if ( $is_owner ) {
 				<fieldset class="af-docs__group" data-af-doc-group>
 					<legend class="af-docs__legend">
 						<?php esc_html_e( 'Comprobante de ingresos', 'arriendo-facil' ); ?>
-						<span class="af-docs__legend-note"><?php esc_html_e( 'Sube al menos uno: confirma que puede sostener el arriendo.', 'arriendo-facil' ); ?></span>
+						<span class="af-docs__legend-note"><?php esc_html_e( 'Ambos certificados son opcionales y ayudan a confirmar la capacidad de pago.', 'arriendo-facil' ); ?></span>
 					</legend>
 					<div class="af-docs__group-grid">
 						<?php
@@ -547,8 +547,8 @@ if ( $is_owner ) {
 							'af_guest_certificado_laboral_pdf',
 							'guest_certificado_laboral_pdf',
 							esc_html__( 'Certificado laboral', 'arriendo-facil' ),
-							__( 'Uno de los dos', 'arriendo-facil' ),
-							'is-required',
+							__( 'Opcional', 'arriendo-facil' ),
+							'is-info',
 							__( 'PDF emitido por su empleador. Máx. 10 MB.', 'arriendo-facil' ),
 							'af-guest-income-proof'
 						);
@@ -556,8 +556,8 @@ if ( $is_owner ) {
 							'af_guest_certificado_bancario_pdf',
 							'guest_certificado_bancario_pdf',
 							esc_html__( 'Certificado bancario', 'arriendo-facil' ),
-							__( 'Uno de los dos', 'arriendo-facil' ),
-							'is-required',
+							__( 'Opcional', 'arriendo-facil' ),
+							'is-info',
 							__( 'PDF emitido por su banco. Máx. 10 MB.', 'arriendo-facil' ),
 							'af-guest-income-proof'
 						);

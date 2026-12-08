@@ -32,13 +32,15 @@ class Arriendo_Facil_Tenant_Access {
 	const QUERY_VAR      = 'af_tenant_portal';
 	const SLUG           = 'inquilino';
 	const COOKIE         = 'af_tp_session';
-	const DB_VERSION     = '1';
+	const DB_VERSION     = '2';
 	const CODE_LENGTH    = 6;
 	const CODE_TTL       = 600;    // 10 minutos.
 	const MAX_ATTEMPTS   = 5;
 	const RESEND_WAIT    = 60;     // Segundos entre envíos.
 	const SESSION_IDLE   = 1800;   // 30 min de inactividad (maneja documentos de identidad).
 	const SESSION_MAX    = 43200;  // 12 h absolutas.
+	const REMEMBER_IDLE  = 604800; // "Recordarme": 7 días de inactividad.
+	const REMEMBER_MAX   = 604800; // "Recordarme": 7 días absolutos.
 	const REPORTS_PER_DAY = 10;
 
 	/**
@@ -256,9 +258,7 @@ class Arriendo_Facil_Tenant_Access {
 				token_hash CHAR(64) NOT NULL,
 				created_at DATETIME NOT NULL,
 				expires_at DATETIME NOT NULL,
-				PRIMARY KEY  (id),
-				UNIQUE KEY token_hash (token_hash),
-				KEY guest_id (guest_id),
+				remember TINYINT(1) NOT NULL DEFAULT 0,
 				KEY expires_at (expires_at)
 			) {$charset};"
 		);
@@ -402,6 +402,7 @@ class Arriendo_Facil_Tenant_Access {
 				'csrf'       => $session ? self::csrf_for( $session->token_hash ) : '',
 				'resendWait' => self::RESEND_WAIT,
 				'codeLength' => self::CODE_LENGTH,
+				'idleSeconds' => $session && (int) $session->remember === 1 ? self::REMEMBER_IDLE : self::SESSION_IDLE,
 				'i18n'       => array(
 					'sending'     => __( 'Enviando…', 'arriendo-facil' ),
 					'verifying'   => __( 'Verificando…', 'arriendo-facil' ),
@@ -728,7 +729,9 @@ class Arriendo_Facil_Tenant_Access {
 			wp_send_json_error( $generic, 400 );
 		}
 
-		self::open_session( (int) $guest->id );
+		$remember = ! empty( $_POST['remember'] ) && '0' !== wp_unslash( $_POST['remember'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- valor booleano.
+
+		self::open_session( (int) $guest->id, $remember );
 		wp_send_json_success( array( 'redirect' => self::portal_url() ) );
 	}
 
@@ -791,11 +794,13 @@ class Arriendo_Facil_Tenant_Access {
 	}
 
 	/**
-	 * @param int $guest_id Inquilino autenticado.
+	 * @param int  $guest_id Inquilino autenticado.
+	 * @param bool $remember Mantener la sesión abierta más tiempo ("Recordarme").
 	 */
-	private static function open_session( $guest_id ) {
+	private static function open_session( $guest_id, $remember = false ) {
 		global $wpdb;
 		$token = bin2hex( random_bytes( 32 ) );
+		$idle  = $remember ? self::REMEMBER_IDLE : self::SESSION_IDLE;
 
 		// Una sesión nueva sustituye a las anteriores del mismo inquilino.
 		$wpdb->delete( self::session_table(), array( 'guest_id' => absint( $guest_id ) ), array( '%d' ) );
@@ -805,12 +810,13 @@ class Arriendo_Facil_Tenant_Access {
 				'guest_id'   => absint( $guest_id ),
 				'token_hash' => hash( 'sha256', $token ),
 				'created_at' => gmdate( 'Y-m-d H:i:s' ),
-				'expires_at' => gmdate( 'Y-m-d H:i:s', time() + self::SESSION_IDLE ),
+				'expires_at' => gmdate( 'Y-m-d H:i:s', time() + $idle ),
+				'remember'   => $remember ? 1 : 0,
 			),
-			array( '%d', '%s', '%s', '%s' )
+			array( '%d', '%s', '%s', '%s', '%d' )
 		);
 
-		self::set_cookie( $token );
+		self::set_cookie( $token, $remember ? time() + self::REMEMBER_IDLE : 0 );
 	}
 
 	/**
@@ -832,9 +838,13 @@ class Arriendo_Facil_Tenant_Access {
 		global $wpdb;
 		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::session_table() . ' WHERE token_hash = %s LIMIT 1', hash( 'sha256', $raw ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 
+		$remember = (int) $row->remember === 1;
+		$max      = $remember ? self::REMEMBER_MAX : self::SESSION_MAX;
+		$idle     = $remember ? self::REMEMBER_IDLE : self::SESSION_IDLE;
+
 		$valid = $row
 			&& ! self::is_expired( $row->expires_at )
-			&& ( time() - (int) strtotime( $row->created_at . ' UTC' ) ) < self::SESSION_MAX
+			&& ( time() - (int) strtotime( $row->created_at . ' UTC' ) ) < $max
 			&& self::guest_by_id( (int) $row->guest_id );
 
 		if ( ! $valid ) {
@@ -846,7 +856,7 @@ class Arriendo_Facil_Tenant_Access {
 			return null;
 		}
 
-		$wpdb->update( self::session_table(), array( 'expires_at' => gmdate( 'Y-m-d H:i:s', time() + self::SESSION_IDLE ) ), array( 'id' => (int) $row->id ), array( '%s' ), array( '%d' ) );
+		$wpdb->update( self::session_table(), array( 'expires_at' => gmdate( 'Y-m-d H:i:s', time() + $idle ) ), array( 'id' => (int) $row->id ), array( '%s' ), array( '%d' ) );
 		$cache[ $raw ] = $row;
 
 		return $row;

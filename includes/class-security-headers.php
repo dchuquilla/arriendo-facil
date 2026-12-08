@@ -57,7 +57,9 @@ class Arriendo_Facil_Security_Headers {
 
 	/**
 	 * Caps auth cookie lifetime: 12h regular session; with "remember me",
-	 * 2 days for property admins (gestores) and 7 days for everyone else.
+	 * 15 days for property admins (gestores) and 7 days for everyone else.
+	 * The gestor value is set directly, not capped, because WP's default
+	 * remember window (14 days) is shorter than it.
 	 *
 	 * @param int  $seconds  WP default.
 	 * @param int  $user_id  Target user.
@@ -71,7 +73,7 @@ class Arriendo_Facil_Security_Headers {
 
 		$user = get_userdata( (int) $user_id );
 		if ( $user && in_array( 'af_property_admin', (array) $user->roles, true ) && ! user_can( $user, 'manage_options' ) ) {
-			return min( (int) $seconds, 2 * DAY_IN_SECONDS );
+			return 15 * DAY_IN_SECONDS;
 		}
 
 		return min( (int) $seconds, 7 * DAY_IN_SECONDS );

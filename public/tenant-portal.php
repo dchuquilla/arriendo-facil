@@ -86,6 +86,7 @@ get_header();
 				<p class="af-tp-masked" data-tp-sent></p>
 				<label class="af-tp-label" for="af-tp-code"><?php esc_html_e( 'Código de 6 dígitos', 'arriendo-facil' ); ?></label>
 				<input class="af-tp-input af-tp-input--code" type="text" id="af-tp-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="7" placeholder="000000" required />
+				<label class="af-tp-label"><input type="checkbox" name="remember" value="1" data-tp-remember /> <?php esc_html_e( 'Recordarme en este dispositivo (7 días)', 'arriendo-facil' ); ?></label>
 				<button class="af-tp-btn af-tp-btn--primary" type="submit" data-tp-submit><?php esc_html_e( 'Entrar', 'arriendo-facil' ); ?></button>
 				<div class="af-tp-links">
 					<button class="af-tp-link" type="button" data-tp-resend disabled><?php esc_html_e( 'Reenviar código', 'arriendo-facil' ); ?></button>

@@ -499,7 +499,7 @@ class Arriendo_Facil_Catalog_Share {
 
 			$photos  = $thumbnail ? array( $thumbnail ) : array();
 			$gallery = get_post_meta( $post_id, '_af_gallery', true );
-			foreach ( array_slice( array_unique( array_map( 'absint', (array) $gallery ) ), 0, 10 ) as $att_id ) {
+			foreach ( array_slice( array_unique( array_map( 'absint', (array) $gallery ) ), 0, 20 ) as $att_id ) {
 				$url = $att_id ? wp_get_attachment_image_url( $att_id, 'large' ) : '';
 				if ( $url && ! in_array( $url, $photos, true ) ) {
 					$photos[] = $url;

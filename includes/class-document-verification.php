@@ -158,10 +158,10 @@ class Arriendo_Facil_Document_Verification {
 	/**
 	 * Document types required before a tenant's documents can be approved.
 	 *
-	 * Mínimo necesario (identidad + capacidad de pago): copia de cédula (o
-	 * pasaporte) para todos y, únicamente si el inquilino es extranjero, el
-	 * certificado de antecedentes penales. Además se exige UN comprobante de
-	 * ingresos a elegir (ver income_proof_types()); no se piden ambos.
+	 * Mínimo necesario para aprobar: copia de cédula (o pasaporte) para todos y,
+	 * únicamente si el inquilino es extranjero, el certificado de antecedentes
+	 * penales. Los comprobantes de ingresos (ver income_proof_types()) son
+	 * opcionales.
 	 *
 	 * @param int $guest_id Optional. Guest ID, to apply nationality-based rules.
 	 * @return array<string,string>
@@ -185,11 +185,8 @@ class Arriendo_Facil_Document_Verification {
 		return $types;
 	}
 
-	/** Pseudo-tipo usado en la lista de faltantes cuando no hay ningún comprobante de ingresos. */
-	const INCOME_PROOF = 'comprobante_ingresos';
-
 	/**
-	 * Comprobantes de ingresos aceptados: basta con uno de ellos.
+	 * Comprobantes de ingresos aceptados (opcionales para la aprobación).
 	 *
 	 * @return array<string,string>
 	 */
@@ -198,11 +195,6 @@ class Arriendo_Facil_Document_Verification {
 			'certificado_laboral'  => __( 'Certificado laboral', 'arriendo-facil' ),
 			'certificado_bancario' => __( 'Certificado bancario', 'arriendo-facil' ),
 		);
-	}
-
-	/** Etiqueta del requisito "al menos un comprobante de ingresos". */
-	public static function income_proof_label() {
-		return __( 'Comprobante de ingresos (certificado laboral o bancario)', 'arriendo-facil' );
 	}
 
 	/**
@@ -216,7 +208,7 @@ class Arriendo_Facil_Document_Verification {
 
 		$guest_id = absint( $guest_id );
 		if ( ! $guest_id ) {
-			return array_merge( array_keys( self::required_document_types() ), array( self::INCOME_PROOF ) );
+			return array_keys( self::required_document_types() );
 		}
 		$required = self::required_document_types( $guest_id );
 
@@ -229,12 +221,7 @@ class Arriendo_Facil_Document_Verification {
 
 		$present = array_map( 'strval', $rows );
 
-		$missing = array_values( array_diff( array_keys( $required ), $present ) );
-		if ( ! array_intersect( array_keys( self::income_proof_types() ), $present ) ) {
-			$missing[] = self::INCOME_PROOF;
-		}
-
-		return $missing;
+		return array_values( array_diff( array_keys( $required ), $present ) );
 	}
 
 	/**
@@ -265,9 +252,7 @@ class Arriendo_Facil_Document_Verification {
 				$required_types = self::required_document_types( $guest_id );
 				$labels         = array();
 				foreach ( $missing as $doc_type ) {
-					$labels[] = self::INCOME_PROOF === $doc_type
-						? self::income_proof_label()
-						: ( isset( $required_types[ $doc_type ] ) ? $required_types[ $doc_type ] : $doc_type );
+					$labels[] = isset( $required_types[ $doc_type ] ) ? $required_types[ $doc_type ] : $doc_type;
 				}
 
 				return new WP_Error(

@@ -91,15 +91,12 @@ class Arriendo_Facil_Guest_Admin_Controller {
 			wp_send_json_error( array( 'message' => __( 'Selecciona un rango de ingresos de la lista.', 'arriendo-facil' ) ) );
 		}
 
-		// Copia de cédula (PDF) obligatoria para todos; antecedentes penales solo si es extranjero.
+		// Copia de cédula (PDF) obligatoria; certificados bancario y laboral opcionales; antecedentes penales solo si es extranjero.
 		$has_pdf = static function ( $field ) {
 			return isset( $_FILES[ $field ]['error'] ) && UPLOAD_ERR_OK === (int) $_FILES[ $field ]['error'];
 		};
 		if ( ! $has_pdf( 'guest_cedula_papeleta_pdf' ) ) {
 			wp_send_json_error( array( 'message' => __( 'Adjunta la copia de la cédula en PDF.', 'arriendo-facil' ) ) );
-		}
-		if ( ! $has_pdf( 'guest_certificado_laboral_pdf' ) && ! $has_pdf( 'guest_certificado_bancario_pdf' ) ) {
-			wp_send_json_error( array( 'message' => __( 'Adjunta un comprobante de ingresos en PDF: certificado laboral o certificado bancario.', 'arriendo-facil' ) ) );
 		}
 		if ( Arriendo_Facil_Guest::is_foreign_nationality( $nationality ) && ! $has_pdf( 'guest_antecedentes_penales_pdf' ) ) {
 			wp_send_json_error( array( 'message' => __( 'Para inquilinos extranjeros adjunta el certificado de antecedentes penales en PDF.', 'arriendo-facil' ) ) );

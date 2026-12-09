@@ -425,13 +425,21 @@
 /* ── Paginación y edificios ─────────────────────────────────────────── */
 
 .af-ppager ul {
-	display: flex;
+	display: flex !important;
+	flex-direction: row !important;
 	flex-wrap: wrap;
 	justify-content: center;
 	gap: 6px;
 	margin: 24px 0 8px;
 	padding: 0;
 	list-style: none;
+}
+
+.af-ppager ul li {
+	display: flex !important;
+	align-items: center;
+	margin: 0;
+	padding: 0;
 }
 
 .af-ppager .page-numbers {

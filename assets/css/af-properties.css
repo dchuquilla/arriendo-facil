@@ -424,15 +424,23 @@
 
 /* ── Paginación y edificios ─────────────────────────────────────────── */
 
+.af-ppager {
+	background: transparent !important;
+	border: none !important;
+	box-shadow: none !important;
+	margin-top: 8px;
+}
+
 .af-ppager ul {
 	display: flex !important;
 	flex-direction: row !important;
 	flex-wrap: wrap;
 	justify-content: center;
 	gap: 6px;
-	margin: 24px 0 8px;
+	margin: 20px 0 16px;
 	padding: 0;
 	list-style: none;
+	background: transparent !important;
 }
 
 .af-ppager ul li {
@@ -445,21 +453,30 @@
 .af-ppager .page-numbers {
 	display: inline-grid;
 	place-items: center;
-	min-width: 38px;
-	height: 38px;
+	min-width: 36px;
+	height: 36px;
 	padding: 0 10px;
 	border: 1px solid var(--af-gray-200, #e2e8f0);
-	border-radius: 10px;
-	background: #fff;
+	border-radius: 8px;
+	background: var(--af-ground, #F4F7F6);
 	color: var(--af-gray-700, #334155);
+	font-size: 13px;
 	font-weight: 600;
 	text-decoration: none;
+	transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.af-ppager .page-numbers:hover {
+	background: var(--af-raised, #EEF3F2);
+	border-color: var(--af-primary-400, #4db8a0);
+	color: var(--af-primary-700, #007058);
 }
 
 .af-ppager .page-numbers.current {
 	border-color: transparent;
 	background: var(--af-primary-600, #00926f);
 	color: #fff;
+	box-shadow: 0 1px 4px rgba(0, 146, 111, 0.25);
 }
 
 .af-intro-more {
@@ -587,8 +604,11 @@
 .af-props .af-pnew:focus-visible { color: var(--af-primary-700, #007058) !important; }
 .af-props .af-pc__title a { color: var(--af-gray-900, #0f172a) !important; text-decoration: none !important; }
 .af-props .af-pc__title a:hover { color: var(--af-primary-700, #007058) !important; }
-.af-props .af-ppager .page-numbers { color: var(--af-gray-700, #334155) !important; text-decoration: none !important; }
-.af-props .af-ppager .page-numbers.current { color: #fff !important; }
+.af-props .af-ppager { background: transparent !important; border: none !important; box-shadow: none !important; }
+.af-props .af-ppager ul { background: transparent !important; }
+.af-props .af-ppager .page-numbers { background: var(--af-ground, #F4F7F6) !important; color: var(--af-gray-700, #334155) !important; text-decoration: none !important; }
+.af-props .af-ppager .page-numbers:hover { background: var(--af-raised, #EEF3F2) !important; color: var(--af-primary-700, #007058) !important; }
+.af-props .af-ppager .page-numbers.current { background: var(--af-primary-600, #00926f) !important; color: #fff !important; }
 
 /* ── Acciones destructivas y estados de tarjeta ─────────────────────── */
 

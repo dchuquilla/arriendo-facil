@@ -64,10 +64,6 @@ body.index-php .af-tenant-dash-widget .af-dash-widget__hero {
 	align-items: center;
 }
 
-.af-tenant-portal .af-page-header__subtitle {
-	max-width: 760px;
-}
-
 .af-tenant-portal .af-section {
 	background: linear-gradient(180deg, #ffffff 0%, #f7f8f6 100%);
 }

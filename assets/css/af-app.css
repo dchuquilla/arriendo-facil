@@ -148,7 +148,6 @@ body.af-custom-shell #wpbody-content .af-shell .af-page-header__eyebrow {
 }
 
 body.af-custom-shell #wpbody-content .af-shell .af-page-header__subtitle {
-	max-width: 68ch;
 	margin: 8px 0 0;
 	font-size: 15px;
 	line-height: 1.5;

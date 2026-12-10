@@ -49,7 +49,7 @@ if ( null !== $scope_ids ) {
 	$aviso_where .= ' AND accommodation_id IN (' . Arriendo_Facil_Tenancy::ids_in_clause( $scope_ids ) . ')';
 }
 
-$aviso_where .= ' ORDER BY id ASC LIMIT 150';
+$aviso_where .= ' ORDER BY id DESC LIMIT 150';
 
 $avisos = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . Arriendo_Facil_Aviso::table() . ' WHERE ' . $aviso_where, $aviso_params ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 

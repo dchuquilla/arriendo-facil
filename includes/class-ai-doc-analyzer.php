@@ -195,6 +195,7 @@ class Arriendo_Facil_AI_Doc_Analyzer {
 				'verdict'     => $row->verdict,
 				'summary'     => isset( $r['summary'] ) ? $r['summary'] : '',
 				'checks'      => isset( $r['checks'] ) ? $r['checks'] : array(),
+				'doc_checks'  => isset( $r['doc_checks'] ) ? $r['doc_checks'] : array(),
 				'model'       => $row->model,
 			);
 		}, $rows );
@@ -286,44 +287,54 @@ class Arriendo_Facil_AI_Doc_Analyzer {
 
 	private function build_prompt( $guest, array $docs_data, array $seen_types ) {
 		$labels = array(
-			'cedula_papeleta'      => 'cédula/papeleta de votación',
-			'certificado_laboral'  => 'certificado laboral',
-			'certificado_bancario' => 'certificado bancario',
-			'antecedentes_penales' => 'antecedentes penales',
+			'cedula_papeleta'      => 'Cédula/Papeleta de votación',
+			'certificado_laboral'  => 'Certificado laboral',
+			'certificado_bancario' => 'Certificado bancario',
+			'antecedentes_penales' => 'Antecedentes penales',
+			'garantia_alicuota'    => 'Garantía y alícuota',
 		);
 
-		$system = <<<'PROMPT'
+		$nombre     = trim( $guest->first_name . ' ' . $guest->last_name );
+		$numero_id  = isset( $guest->id_number ) ? trim( (string) $guest->id_number ) : '';
+
+		$system = <<<PROMPT
 Eres un asistente de verificación de documentos para un sistema de gestión de arriendos en Ecuador.
-Analiza los documentos del inquilino y responde SOLO con un objeto JSON válido (sin markdown, sin texto extra) con esta estructura exacta:
-{"score":0,"verdict":"aprobado","checks":[{"key":"string","label":"string","status":"ok","detail":"string"}],"summary":"string"}
-Reglas de puntuación: 90-100 → aprobado, 60-89 → revision_manual, 0-59 → rechazado. El campo "verdict" debe ser coherente con el score.
-Checks obligatorios (clave, label): identity "Identidad", completeness "Completitud", data_match "Consistencia de datos", no_duplicates "Sin duplicados".
-Valores válidos de "status": "ok", "warning", "fail".
-El campo "detail" explica el resultado brevemente. Responde siempre en español.
-PROMPT;
+El inquilino registrado en el sistema se llama "{$nombre}" y tiene cédula/ID número "{$numero_id}".
 
-		$tenant = array(
-			'nombre'    => trim( $guest->first_name . ' ' . $guest->last_name ),
-			'tipo_id'   => isset( $guest->id_type ) ? $guest->id_type : 'cedula',
-			'numero_id' => isset( $guest->id_number ) ? $guest->id_number : '',
-			'email'     => isset( $guest->email ) ? $guest->email : '',
-		);
+Tu tarea: revisar el texto extraído de cada documento y verificar exactamente si el número de cédula y el nombre del inquilino aparecen en ese texto. Busca coincidencias exactas o muy cercanas (mismo número, nombre con posibles variaciones menores de tildes o espacios).
+
+Responde SOLO con un objeto JSON válido (sin markdown, sin texto extra) con esta estructura:
+{"score":0,"verdict":"aprobado","doc_checks":[{"doc":"nombre documento","tipo_key":"string","estado":"ok","coincide_numero":true,"coincide_nombre":true,"detalle":"string"}],"checks":[{"key":"string","label":"string","status":"ok","detail":"string"}],"summary":"string"}
+
+Reglas:
+- score: 90-100 → aprobado, 60-89 → revision_manual, 0-59 → rechazado. "verdict" debe reflejar el score.
+- "doc_checks": un elemento por cada documento recibido. Verifica número y nombre de forma independiente. En "detalle" escribe algo como: "Número 1234567890: sí encontrado. Nombre Juan Pérez: no encontrado en el texto." Si el texto está vacío o es ilegible, indica eso claramente.
+- "checks" obligatorios: identity "Verificación de identidad en la cédula", completeness "Documentos completos", data_match "Datos coherentes en todos los documentos", no_duplicates "Sin documentos duplicados".
+- "status" válidos: "ok", "warning", "fail".
+- "summary": lenguaje claro y simple para el administrador, sin tecnicismos. Explica qué está bien y qué necesita revisión manual, mencionando por nombre cada documento con problema.
+- Responde siempre en español.
+PROMPT;
 
 		$docs_arr = array();
 		foreach ( $docs_data as $d ) {
+			$tipo_label = isset( $labels[ $d['type'] ] ) ? $labels[ $d['type'] ] : ucfirst( str_replace( '_', ' ', $d['type'] ) );
+			$texto      = '' !== $d['text'] ? $d['text'] : '(no fue posible extraer texto — el PDF puede estar escaneado o protegido)';
 			$docs_arr[] = array(
-				'tipo'     => isset( $labels[ $d['type'] ] ) ? $labels[ $d['type'] ] : $d['type'],
+				'doc'      => $tipo_label,
 				'tipo_key' => $d['type'],
 				'kb'       => $d['kb'],
-				'texto'    => '' !== $d['text'] ? $d['text'] : '(no fue posible extraer texto — PDF escaneado o protegido)',
+				'texto'    => $texto,
 			);
 		}
 
 		$user_msg = wp_json_encode(
 			array(
-				'inquilino'    => $tenant,
-				'documentos'   => $docs_arr,
-				'tipos_unicos' => array_keys( $seen_types ),
+				'inquilino' => array(
+					'nombre'    => $nombre,
+					'numero_id' => $numero_id,
+					'tipo_id'   => isset( $guest->id_type ) ? $guest->id_type : 'cedula',
+				),
+				'documentos' => $docs_arr,
 			),
 			JSON_UNESCAPED_UNICODE
 		);
@@ -346,7 +357,7 @@ PROMPT;
 			'model'           => self::MODEL,
 			'messages'        => $messages,
 			'response_format' => array( 'type' => 'json_object' ),
-			'max_tokens'      => 600,
+			'max_tokens'      => 1200,
 			'temperature'     => 0.1,
 		) );
 
@@ -375,7 +386,7 @@ PROMPT;
 		$content = $data['choices'][0]['message']['content'];
 		$parsed  = json_decode( $content, true );
 
-		if ( ! is_array( $parsed ) || ! isset( $parsed['score'], $parsed['verdict'], $parsed['checks'] ) ) {
+		if ( ! is_array( $parsed ) || ! isset( $parsed['score'], $parsed['verdict'] ) ) {
 			return new WP_Error( 'deepseek_parse', __( 'La IA devolvió un formato inesperado. Intenta de nuevo.', 'arriendo-facil' ) );
 		}
 
@@ -384,7 +395,8 @@ PROMPT;
 		$parsed['verdict'] = in_array( $parsed['verdict'], array( 'aprobado', 'rechazado', 'revision_manual' ), true )
 			? $parsed['verdict'] : 'revision_manual';
 		$parsed['summary'] = sanitize_text_field( isset( $parsed['summary'] ) ? $parsed['summary'] : '' );
-		$parsed['checks']  = array_map( function ( $c ) {
+
+		$parsed['checks'] = array_map( function ( $c ) {
 			return array(
 				'key'    => sanitize_key( isset( $c['key'] ) ? $c['key'] : '' ),
 				'label'  => sanitize_text_field( isset( $c['label'] ) ? $c['label'] : '' ),
@@ -392,7 +404,19 @@ PROMPT;
 					? $c['status'] : 'warning',
 				'detail' => sanitize_text_field( isset( $c['detail'] ) ? $c['detail'] : '' ),
 			);
-		}, (array) $parsed['checks'] );
+		}, (array) ( isset( $parsed['checks'] ) ? $parsed['checks'] : array() ) );
+
+		$parsed['doc_checks'] = array_map( function ( $d ) {
+			return array(
+				'doc'             => sanitize_text_field( isset( $d['doc'] ) ? $d['doc'] : '' ),
+				'tipo_key'        => sanitize_key( isset( $d['tipo_key'] ) ? $d['tipo_key'] : '' ),
+				'estado'          => in_array( isset( $d['estado'] ) ? $d['estado'] : '', array( 'ok', 'warning', 'fail' ), true )
+					? $d['estado'] : 'warning',
+				'coincide_numero' => ! empty( $d['coincide_numero'] ),
+				'coincide_nombre' => ! empty( $d['coincide_nombre'] ),
+				'detalle'         => sanitize_text_field( isset( $d['detalle'] ) ? $d['detalle'] : '' ),
+			);
+		}, (array) ( isset( $parsed['doc_checks'] ) ? $parsed['doc_checks'] : array() ) );
 
 		return $parsed;
 	}

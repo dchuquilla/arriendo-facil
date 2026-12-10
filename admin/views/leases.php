@@ -26,7 +26,7 @@ if ( $is_owner ) {
 			 LEFT JOIN {$wpdb->posts} p ON p.ID = l.accommodation_id
 			 LEFT JOIN {$wpdb->prefix}af_guests g ON g.id = l.guest_id
 			 WHERE l.accommodation_id IN ($ids_sql) AND l.deleted_at IS NULL
-			 ORDER BY l.created_at ASC
+			 ORDER BY l.created_at DESC
 			 LIMIT 100"
 		);
 	} else {
@@ -40,7 +40,7 @@ if ( $is_owner ) {
 		 LEFT JOIN {$wpdb->posts} p ON p.ID = l.accommodation_id
 		 LEFT JOIN {$wpdb->prefix}af_guests g ON g.id = l.guest_id
 		 WHERE l.deleted_at IS NULL
-		 ORDER BY l.created_at ASC
+		 ORDER BY l.created_at DESC
 		 LIMIT 100"
 	);
 }

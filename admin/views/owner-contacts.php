@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 global $wpdb;
 
 $contacts = $wpdb->get_results(
-	"SELECT * FROM {$wpdb->prefix}af_owner_contacts ORDER BY created_at ASC LIMIT 100"
+	"SELECT * FROM {$wpdb->prefix}af_owner_contacts ORDER BY created_at DESC LIMIT 100"
 );
 
 $owner_accommodations = array();

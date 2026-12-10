@@ -1012,16 +1012,23 @@ if ( $is_owner ) {
 					</div>
 				</div>
 
+				<!-- Per-document breakdown -->
+				<div class="af-ai-doc-checks" id="af-ai-doc-checks" role="list" aria-label="<?php esc_attr_e( 'Verificación por documento', 'arriendo-facil' ); ?>" style="display:none;"></div>
+
+				<!-- Global checks -->
 				<div class="af-ai-checks" id="af-ai-checks" role="list" aria-label="<?php esc_attr_e( 'Resultados por verificación', 'arriendo-facil' ); ?>"></div>
 
-				<!-- History -->
-				<div class="af-ai-history-section">
+				<!-- Actions row -->
+				<div class="af-ai-actions-row">
+					<button type="button" class="button af-btn af-btn--ghost af-btn--sm" id="af-ai-new-analysis-btn">
+						<?php esc_html_e( 'Realizar nuevo análisis', 'arriendo-facil' ); ?>
+					</button>
 					<button type="button" class="af-ai-history-toggle" id="af-ai-history-toggle" aria-expanded="false">
 						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-						<?php esc_html_e( 'Ver historial de análisis', 'arriendo-facil' ); ?>
+						<?php esc_html_e( 'Ver historial', 'arriendo-facil' ); ?>
 					</button>
-					<div class="af-ai-history-list" id="af-ai-history-list" hidden></div>
 				</div>
+				<div class="af-ai-history-list" id="af-ai-history-list" hidden></div>
 			</div>
 
 			<!-- Error state -->
@@ -1114,6 +1121,32 @@ if ( $is_owner ) {
 .af-ai-history-row__score { font-weight: 700; min-width: 32px; text-align: center; }
 .af-ai-history-row__verdict { flex: 1; }
 .af-ai-history-row__date { color: var(--af-text-muted, #8a9799); white-space: nowrap; }
+
+/* Per-document breakdown */
+.af-ai-doc-checks { width: 100%; margin-bottom: 2px; }
+.af-ai-doc-check  {
+	padding: 10px 12px; border-radius: 6px; margin-bottom: 6px;
+	border: 1px solid var(--af-border, #d1dfe3);
+	background: var(--af-surface-2, #f0f6f7);
+	opacity: 0; transform: translateY(6px);
+}
+.af-ai-doc-check.is-ok   { border-color: var(--af-success, #1f5a52); }
+.af-ai-doc-check.is-warn { border-color: #c8882b; }
+.af-ai-doc-check.is-fail { border-color: var(--af-danger, #b03a36); }
+.af-ai-doc-check__head  { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.af-ai-doc-check__icon  { font-size: 15px; flex-shrink: 0; }
+.af-ai-doc-check__icon.is-ok   { color: var(--af-success, #1f5a52); }
+.af-ai-doc-check__icon.is-warn { color: #c8882b; }
+.af-ai-doc-check__icon.is-fail { color: var(--af-danger, #b03a36); }
+.af-ai-doc-check__name  { font-weight: 600; font-size: 13px; }
+.af-ai-doc-check__tags  { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 4px; }
+.af-ai-doc-check__tag   { font-size: 11px; padding: 1px 7px; border-radius: 20px; font-weight: 500; }
+.af-ai-doc-check__tag.ok   { background: #d4edda; color: #1f5a52; }
+.af-ai-doc-check__tag.fail { background: #f8d7da; color: #b03a36; }
+.af-ai-doc-check__detail{ font-size: 12px; color: var(--af-text-muted, #8a9799); line-height: 1.4; }
+
+/* Actions row */
+.af-ai-actions-row { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--af-border, #d1dfe3); flex-wrap: wrap; gap: 6px; }
 
 /* Error state */
 .af-ai-error-icon { font-size: 32px; margin: 16px 0 4px; }
@@ -1466,6 +1499,9 @@ if ( $is_owner ) {
 	let activeGuestId   = null;
 	let activeGuestName = null;
 
+	const docChecksWrap = document.getElementById('af-ai-doc-checks');
+	const newAnalysisBtn= document.getElementById('af-ai-new-analysis-btn');
+
 	// ── modal helpers ────────────────────────────────────────────────────────
 
 	function openModal() {
@@ -1524,6 +1560,52 @@ if ( $is_owner ) {
 	const statusIcons    = { ok: '✓', warning: '⚠', fail: '✗' };
 	const statusClass    = { ok: 'is-ok', warning: 'is-warn', fail: 'is-fail' };
 
+	function renderDocChecks(docChecks) {
+		docChecksWrap.innerHTML = '';
+		if (!Array.isArray(docChecks) || !docChecks.length) {
+			docChecksWrap.style.display = 'none';
+			return;
+		}
+		docChecksWrap.style.display = 'block';
+		docChecks.forEach(function (d) {
+			const st = d.estado || 'warning';
+			const card = document.createElement('div');
+			card.className = 'af-ai-doc-check is-' + (st === 'ok' ? 'ok' : st === 'fail' ? 'fail' : 'warn');
+			card.setAttribute('role', 'listitem');
+
+			const numTag  = '<span class="af-ai-doc-check__tag ' + (d.coincide_numero ? 'ok' : 'fail') + '">'
+				+ (d.coincide_numero
+					? <?php echo wp_json_encode( __( '✓ Número coincide', 'arriendo-facil' ) ); ?>
+					: <?php echo wp_json_encode( __( '✗ Número no coincide', 'arriendo-facil' ) ); ?>)
+				+ '</span>';
+			const nomTag  = '<span class="af-ai-doc-check__tag ' + (d.coincide_nombre ? 'ok' : 'fail') + '">'
+				+ (d.coincide_nombre
+					? <?php echo wp_json_encode( __( '✓ Nombre coincide', 'arriendo-facil' ) ); ?>
+					: <?php echo wp_json_encode( __( '✗ Nombre no coincide', 'arriendo-facil' ) ); ?>)
+				+ '</span>';
+
+			card.innerHTML =
+				'<div class="af-ai-doc-check__head">' +
+					'<span class="af-ai-doc-check__icon is-' + (st === 'ok' ? 'ok' : st === 'fail' ? 'fail' : 'warn') + '" aria-hidden="true">' + (statusIcons[st] || '?') + '</span>' +
+					'<span class="af-ai-doc-check__name">' + escHtml(d.doc) + '</span>' +
+				'</div>' +
+				'<div class="af-ai-doc-check__tags">' + numTag + nomTag + '</div>' +
+				'<div class="af-ai-doc-check__detail">' + escHtml(d.detalle) + '</div>';
+			docChecksWrap.appendChild(card);
+		});
+
+		if (gsap && window.afMotion && window.afMotion.enabled) {
+			gsap.fromTo(docChecksWrap.querySelectorAll('.af-ai-doc-check'),
+				{ opacity: 0, y: 6 },
+				{ opacity: 1, y: 0, duration: 0.22, stagger: 0.07, ease: 'power1.out', delay: 0.15 }
+			);
+		} else {
+			docChecksWrap.querySelectorAll('.af-ai-doc-check').forEach(function (el) {
+				el.style.opacity = 1; el.style.transform = 'none';
+			});
+		}
+	}
+
 	function renderResult(data) {
 		animateScore(data.score);
 
@@ -1531,6 +1613,8 @@ if ( $is_owner ) {
 		verdictBadge.textContent = verdictLabels[v] || v;
 		verdictBadge.className   = 'af-pill af-pill--' + (verdictVariant[v] || 'info') + ' af-ai-verdict-badge';
 		summaryText.textContent  = data.summary || '';
+
+		renderDocChecks(Array.isArray(data.doc_checks) ? data.doc_checks : []);
 
 		checksWrap.innerHTML = '';
 		const checks = Array.isArray(data.checks) ? data.checks : [];
@@ -1550,12 +1634,11 @@ if ( $is_owner ) {
 		if (gsap && window.afMotion && window.afMotion.enabled) {
 			gsap.fromTo(checksWrap.querySelectorAll('.af-ai-check'),
 				{ opacity: 0, y: 6 },
-				{ opacity: 1, y: 0, duration: 0.22, stagger: 0.06, ease: 'power1.out', delay: 0.3 }
+				{ opacity: 1, y: 0, duration: 0.22, stagger: 0.06, ease: 'power1.out', delay: 0.4 }
 			);
 		} else {
 			checksWrap.querySelectorAll('.af-ai-check').forEach(function (el) {
-				el.style.opacity  = 1;
-				el.style.transform = 'none';
+				el.style.opacity = 1; el.style.transform = 'none';
 			});
 		}
 
@@ -1576,17 +1659,18 @@ if ( $is_owner ) {
 					historyList.innerHTML = '<p style="font-size:12px;color:var(--af-text-muted,#8a9799);">' + <?php echo wp_json_encode( __( 'Sin análisis previos.', 'arriendo-facil' ) ); ?> + '</p>';
 					return;
 				}
-				rows.forEach(function (r) {
+				rows.forEach(function (r, i) {
 					const v = r.verdict || 'revision_manual';
 					const el = document.createElement('button');
 					el.type = 'button';
 					el.className = 'af-ai-history-row';
+					if (i === 0) { el.className += ' is-current'; }
 					el.innerHTML =
 						'<span class="af-ai-history-row__score">' + r.score + '</span>' +
 						'<span class="af-ai-history-row__verdict">' + escHtml(verdictLabels[v] || v) + '</span>' +
 						'<span class="af-ai-history-row__date">' + escHtml(formatDate(r.analyzed_at)) + '</span>';
 					el.addEventListener('click', function () {
-						renderResult(Object.assign({ score: r.score, verdict: r.verdict, summary: r.summary, checks: r.checks || [] }));
+						renderResult({ score: r.score, verdict: r.verdict, summary: r.summary, checks: r.checks || [], doc_checks: r.doc_checks || [] });
 					});
 					historyList.appendChild(el);
 				});
@@ -1609,6 +1693,10 @@ if ( $is_owner ) {
 
 	function runAnalysis(guestId) {
 		showState(stateLoad);
+		historyToggle.setAttribute('aria-expanded', 'false');
+		historyList.hidden = true;
+		historyList.innerHTML = '';
+
 		const body = new URLSearchParams({ action: 'af_ai_analyze_guest_docs', nonce: aiNonce, guest_id: guestId });
 		fetch(ajaxUrl, {
 			method: 'POST',
@@ -1618,10 +1706,6 @@ if ( $is_owner ) {
 			.then(function (r) { return r.json(); })
 			.then(function (json) {
 				if (json && json.success) {
-					// Reset history panel.
-					historyToggle.setAttribute('aria-expanded', 'false');
-					historyList.hidden = true;
-					historyList.innerHTML = '';
 					renderResult(json.data);
 				} else {
 					const msg = (json && json.data && json.data.message) || <?php echo wp_json_encode( __( 'Error desconocido. Intenta de nuevo.', 'arriendo-facil' ) ); ?>;
@@ -1635,6 +1719,30 @@ if ( $is_owner ) {
 			});
 	}
 
+	// First check for existing analysis, show it immediately if found.
+	function openAndCheckHistory(guestId) {
+		showState(stateLoad);
+		const url = ajaxUrl + '?action=af_ai_get_doc_analyses&nonce=' + encodeURIComponent(aiNonce) + '&guest_id=' + encodeURIComponent(guestId);
+		fetch(url)
+			.then(function (r) { return r.json(); })
+			.then(function (json) {
+				const rows = json && json.data && json.data.analyses ? json.data.analyses : [];
+				if (rows.length > 0) {
+					const latest = rows[0];
+					renderResult({ score: latest.score, verdict: latest.verdict, summary: latest.summary, checks: latest.checks || [], doc_checks: latest.doc_checks || [] });
+					// Pre-load history list (show it collapsed).
+					historyToggle.setAttribute('aria-expanded', 'false');
+					historyList.hidden = true;
+				} else {
+					runAnalysis(guestId);
+				}
+			})
+			.catch(function () {
+				// On error fall through to live analysis.
+				runAnalysis(guestId);
+			});
+	}
+
 	// ── trigger buttons ───────────────────────────────────────────────────────
 
 	document.addEventListener('click', function (e) {
@@ -1644,7 +1752,11 @@ if ( $is_owner ) {
 		activeGuestName = btn.getAttribute('data-guest-name') || '';
 		subtitle.textContent = activeGuestName;
 		openModal();
-		runAnalysis(activeGuestId);
+		openAndCheckHistory(activeGuestId);
+	});
+
+	newAnalysisBtn.addEventListener('click', function () {
+		if (activeGuestId) { runAnalysis(activeGuestId); }
 	});
 
 	document.getElementById('af-ai-retry-btn').addEventListener('click', function () {

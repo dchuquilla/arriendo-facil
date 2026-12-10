@@ -609,7 +609,22 @@ document.addEventListener('DOMContentLoaded', function () {
 				<h2 class="af-section__title" id="af-profile-docs"><?php esc_html_e( 'Documentos del inquilino', 'arriendo-facil' ); ?></h2>
 				<p class="af-section__subtitle"><?php esc_html_e( 'Se requiere la copia de cédula, un comprobante de ingresos (certificado laboral o bancario, basta uno) y, si es extranjero, antecedentes penales.', 'arriendo-facil' ); ?></p>
 			</div>
-			<span class="af-pill af-pill--<?php echo esc_attr( $doc_variant ); ?>"><?php echo esc_html( ucfirst( $doc_status ) ); ?></span>
+			<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+				<span class="af-pill af-pill--<?php echo esc_attr( $doc_variant ); ?>"><?php echo esc_html( ucfirst( $doc_status ) ); ?></span>
+				<?php if ( $can_manage && class_exists( 'Arriendo_Facil_AI_Doc_Analyzer' ) && Arriendo_Facil_AI_Doc_Analyzer::has_api_key() ) :
+					$profile_ai_types   = array_keys( $latest_guest_doc );
+					$profile_ai_enabled = in_array( 'cedula_papeleta', $profile_ai_types, true ) && count( $profile_ai_types ) >= 2;
+				?>
+					<button type="button"
+						class="button af-btn af-btn--ghost af-btn--sm af-ai-analyze-docs"
+						data-guest-id="<?php echo esc_attr( $guest_id ); ?>"
+						data-guest-name="<?php echo esc_attr( trim( $guest->first_name . ' ' . $guest->last_name ) ); ?>"
+						data-doc-types="<?php echo esc_attr( wp_json_encode( $profile_ai_types ) ); ?>"
+						<?php if ( ! $profile_ai_enabled ) : ?>disabled title="<?php esc_attr_e( 'Sube la cédula y al menos un documento adicional para habilitar el análisis con IA.', 'arriendo-facil' ); ?>"<?php endif; ?>>
+						<?php esc_html_e( 'Analizar con IA', 'arriendo-facil' ); ?>
+					</button>
+				<?php endif; ?>
+			</div>
 		</header>
 
 		<?php if ( ! empty( $missing_guest_labels ) ) : ?>
@@ -915,5 +930,227 @@ document.addEventListener('DOMContentLoaded', function () {
 			});
 	});
 })();
+</script>
+<?php endif; ?>
+
+<?php if ( $can_manage && class_exists( 'Arriendo_Facil_AI_Doc_Analyzer' ) && Arriendo_Facil_AI_Doc_Analyzer::has_api_key() ) : ?>
+<div class="af-modal" id="af-modal-ai-analysis" role="dialog" aria-modal="true" aria-labelledby="af-ai-modal-title-p">
+	<div class="af-modal__backdrop" data-af-modal-close></div>
+	<div class="af-modal__dialog af-ai-dialog">
+		<button type="button" class="af-modal__close" data-af-modal-close aria-label="<?php esc_attr_e( 'Cerrar', 'arriendo-facil' ); ?>">&times;</button>
+		<div class="af-modal__header">
+			<h2 class="af-modal__title" id="af-ai-modal-title-p"><?php esc_html_e( 'Análisis de documentos con IA', 'arriendo-facil' ); ?></h2>
+			<p class="af-modal__subtitle"><?php echo esc_html( trim( $guest->first_name . ' ' . $guest->last_name ) ); ?></p>
+		</div>
+		<div class="af-modal__body">
+			<div id="af-ai-state-loading-p" class="af-ai-state" style="display:none;">
+				<div class="af-ai-spinner"></div>
+				<p class="af-ai-loading-text"><?php esc_html_e( 'Analizando documentos con IA…', 'arriendo-facil' ); ?></p>
+				<p class="af-ai-loading-hint"><?php esc_html_e( 'Esto puede tardar unos segundos.', 'arriendo-facil' ); ?></p>
+			</div>
+			<div id="af-ai-state-result-p" class="af-ai-state" style="display:none;">
+				<div class="af-ai-summary-row">
+					<div class="af-ai-score-wrap">
+						<div class="af-ai-score-ring">
+							<svg viewBox="0 0 80 80" width="80" height="80" aria-hidden="true">
+								<circle class="af-ai-ring-track" cx="40" cy="40" r="34"/>
+								<circle class="af-ai-ring-fill" id="af-ai-ring-fill-p" cx="40" cy="40" r="34"/>
+							</svg>
+							<span class="af-ai-score-val" id="af-ai-score-val-p">0</span>
+						</div>
+						<span class="af-ai-score-label"><?php esc_html_e( 'Puntuación', 'arriendo-facil' ); ?></span>
+					</div>
+					<div class="af-ai-verdict-wrap">
+						<span class="af-pill af-ai-verdict-badge" id="af-ai-verdict-badge-p"></span>
+						<p class="af-ai-summary-text" id="af-ai-summary-text-p"></p>
+					</div>
+				</div>
+				<div class="af-ai-doc-checks" id="af-ai-doc-checks-p" role="list" style="display:none;"></div>
+				<div class="af-ai-checks" id="af-ai-checks-p" role="list"></div>
+				<div class="af-ai-actions-row">
+					<button type="button" class="button af-btn af-btn--ghost af-btn--sm" id="af-ai-new-analysis-btn-p">
+						<?php esc_html_e( 'Realizar nuevo análisis', 'arriendo-facil' ); ?>
+					</button>
+					<button type="button" class="af-ai-history-toggle" id="af-ai-history-toggle-p" aria-expanded="false">
+						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+						<?php esc_html_e( 'Ver historial', 'arriendo-facil' ); ?>
+					</button>
+				</div>
+				<div class="af-ai-history-list" id="af-ai-history-list-p" hidden></div>
+			</div>
+			<div id="af-ai-state-error-p" class="af-ai-state" style="display:none;">
+				<p class="af-ai-error-icon" aria-hidden="true">⚠</p>
+				<p class="af-ai-error-msg" id="af-ai-error-msg-p"></p>
+				<button type="button" class="button af-btn af-btn--primary af-btn--sm" id="af-ai-retry-btn-p">
+					<?php esc_html_e( 'Reintentar', 'arriendo-facil' ); ?>
+				</button>
+			</div>
+		</div>
+	</div>
+</div>
+<script>
+(function () {
+	'use strict';
+	const ajaxUrl  = <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>;
+	const aiNonce  = <?php echo wp_json_encode( wp_create_nonce( 'af_ai_doc_analysis' ) ); ?>;
+	const guestId  = <?php echo (int) $guest_id; ?>;
+	const gsap     = window.gsap;
+	const CIRCUMF  = 213.6;
+
+	const modal        = document.getElementById('af-modal-ai-analysis');
+	if (!modal) { return; }
+	const stateLoad    = document.getElementById('af-ai-state-loading-p');
+	const stateResult  = document.getElementById('af-ai-state-result-p');
+	const stateError   = document.getElementById('af-ai-state-error-p');
+	const scoreVal     = document.getElementById('af-ai-score-val-p');
+	const ringFill     = document.getElementById('af-ai-ring-fill-p');
+	const verdictBadge = document.getElementById('af-ai-verdict-badge-p');
+	const summaryText  = document.getElementById('af-ai-summary-text-p');
+	const checksWrap   = document.getElementById('af-ai-checks-p');
+	const docChecksWrap= document.getElementById('af-ai-doc-checks-p');
+	const errorMsg     = document.getElementById('af-ai-error-msg-p');
+	const historyToggle= document.getElementById('af-ai-history-toggle-p');
+	const historyList  = document.getElementById('af-ai-history-list-p');
+	const newAnalysisBtn = document.getElementById('af-ai-new-analysis-btn-p');
+
+	function showState(s) {
+		[stateLoad, stateResult, stateError].forEach(function(x){ x.style.display='none'; });
+		s.style.display = 'flex';
+	}
+	function openModal() {
+		modal.classList.add('is-open');
+		if (gsap && window.afMotion && window.afMotion.enabled) {
+			gsap.fromTo(modal.querySelector('.af-modal__dialog'), {opacity:0,y:24}, {opacity:1,y:0,duration:0.28,ease:'power2.out'});
+		}
+	}
+	function closeModal() { modal.classList.remove('is-open'); }
+	modal.querySelectorAll('[data-af-modal-close]').forEach(function(el){ el.addEventListener('click', closeModal); });
+
+	const verdictLabels = {
+		aprobado: <?php echo wp_json_encode( __( 'Aprobado', 'arriendo-facil' ) ); ?>,
+		rechazado: <?php echo wp_json_encode( __( 'Rechazado', 'arriendo-facil' ) ); ?>,
+		revision_manual: <?php echo wp_json_encode( __( 'Revisar manualmente', 'arriendo-facil' ) ); ?>,
+	};
+	const verdictVariant = {aprobado:'success', rechazado:'danger', revision_manual:'warning'};
+	const statusIcons    = {ok:'✓', warning:'⚠', fail:'✗'};
+	const statusClass    = {ok:'is-ok', warning:'is-warn', fail:'is-fail'};
+
+	function escHtml(s) {
+		return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+	}
+
+	function animateScore(score) {
+		const offset = CIRCUMF * (1 - score / 100);
+		ringFill.classList.toggle('is-warning', score >= 60 && score < 90);
+		ringFill.classList.toggle('is-danger',  score < 60);
+		if (gsap && window.afMotion && window.afMotion.enabled) {
+			gsap.fromTo(ringFill, {strokeDashoffset:CIRCUMF}, {strokeDashoffset:offset,duration:0.9,ease:'power2.out'});
+			gsap.fromTo({n:0},{n:0},{n:score,duration:0.9,ease:'power2.out',onUpdate:function(){scoreVal.textContent=Math.round(this.targets()[0].n);}});
+		} else { ringFill.style.strokeDashoffset=offset; scoreVal.textContent=score; }
+	}
+
+	function renderDocChecks(docChecks) {
+		docChecksWrap.innerHTML = '';
+		if (!Array.isArray(docChecks)||!docChecks.length) { docChecksWrap.style.display='none'; return; }
+		docChecksWrap.style.display = 'block';
+		docChecks.forEach(function(d){
+			const st = d.estado||'warning';
+			const card = document.createElement('div');
+			card.className = 'af-ai-doc-check is-'+(st==='ok'?'ok':st==='fail'?'fail':'warn');
+			card.setAttribute('role','listitem');
+			const numTag = '<span class="af-ai-doc-check__tag '+(d.coincide_numero?'ok':'fail')+'">'+(d.coincide_numero?<?php echo wp_json_encode( __( '✓ Número coincide', 'arriendo-facil' ) ); ?>:<?php echo wp_json_encode( __( '✗ Número no coincide', 'arriendo-facil' ) ); ?>)+'</span>';
+			const nomTag = '<span class="af-ai-doc-check__tag '+(d.coincide_nombre?'ok':'fail')+'">'+(d.coincide_nombre?<?php echo wp_json_encode( __( '✓ Nombre coincide', 'arriendo-facil' ) ); ?>:<?php echo wp_json_encode( __( '✗ Nombre no coincide', 'arriendo-facil' ) ); ?>)+'</span>';
+			card.innerHTML = '<div class="af-ai-doc-check__head"><span class="af-ai-doc-check__icon is-'+(st==='ok'?'ok':st==='fail'?'fail':'warn')+'" aria-hidden="true">'+(statusIcons[st]||'?')+'</span><span class="af-ai-doc-check__name">'+escHtml(d.doc)+'</span></div><div class="af-ai-doc-check__tags">'+numTag+nomTag+'</div><div class="af-ai-doc-check__detail">'+escHtml(d.detalle)+'</div>';
+			docChecksWrap.appendChild(card);
+		});
+		if (gsap&&window.afMotion&&window.afMotion.enabled) {
+			gsap.fromTo(docChecksWrap.querySelectorAll('.af-ai-doc-check'),{opacity:0,y:6},{opacity:1,y:0,duration:0.22,stagger:0.07,ease:'power1.out',delay:0.15});
+		} else { docChecksWrap.querySelectorAll('.af-ai-doc-check').forEach(function(el){el.style.opacity=1;el.style.transform='none';}); }
+	}
+
+	function renderResult(data) {
+		animateScore(data.score);
+		const v = data.verdict||'revision_manual';
+		verdictBadge.textContent = verdictLabels[v]||v;
+		verdictBadge.className   = 'af-pill af-pill--'+(verdictVariant[v]||'info')+' af-ai-verdict-badge';
+		summaryText.textContent  = data.summary||'';
+		renderDocChecks(Array.isArray(data.doc_checks)?data.doc_checks:[]);
+		checksWrap.innerHTML = '';
+		(Array.isArray(data.checks)?data.checks:[]).forEach(function(c){
+			const row = document.createElement('div');
+			row.className='af-ai-check'; row.setAttribute('role','listitem');
+			row.innerHTML='<span class="af-ai-check__icon '+(statusClass[c.status]||'')+'" aria-hidden="true">'+(statusIcons[c.status]||'?')+'</span><div class="af-ai-check__body"><div class="af-ai-check__label">'+escHtml(c.label)+'</div><div class="af-ai-check__detail">'+escHtml(c.detail)+'</div></div>';
+			checksWrap.appendChild(row);
+		});
+		if (gsap&&window.afMotion&&window.afMotion.enabled) {
+			gsap.fromTo(checksWrap.querySelectorAll('.af-ai-check'),{opacity:0,y:6},{opacity:1,y:0,duration:0.22,stagger:0.06,ease:'power1.out',delay:0.4});
+		} else { checksWrap.querySelectorAll('.af-ai-check').forEach(function(el){el.style.opacity=1;el.style.transform='none';}); }
+		showState(stateResult);
+	}
+
+	function runAnalysis() {
+		showState(stateLoad);
+		historyToggle.setAttribute('aria-expanded','false'); historyList.hidden=true; historyList.innerHTML='';
+		const body = new URLSearchParams({action:'af_ai_analyze_guest_docs',nonce:aiNonce,guest_id:guestId});
+		fetch(ajaxUrl,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'},body:body})
+			.then(function(r){return r.json();})
+			.then(function(json){
+				if (json&&json.success) { renderResult(json.data); }
+				else { errorMsg.textContent=(json&&json.data&&json.data.message)||<?php echo wp_json_encode( __( 'Error desconocido.', 'arriendo-facil' ) ); ?>; showState(stateError); }
+			})
+			.catch(function(){ errorMsg.textContent=<?php echo wp_json_encode( __( 'Error de conexión.', 'arriendo-facil' ) ); ?>; showState(stateError); });
+	}
+
+	function openAndCheckHistory() {
+		showState(stateLoad);
+		const url = ajaxUrl+'?action=af_ai_get_doc_analyses&nonce='+encodeURIComponent(aiNonce)+'&guest_id='+encodeURIComponent(guestId);
+		fetch(url).then(function(r){return r.json();})
+			.then(function(json){
+				const rows = json&&json.data&&json.data.analyses?json.data.analyses:[];
+				if (rows.length>0) {
+					const l=rows[0];
+					renderResult({score:l.score,verdict:l.verdict,summary:l.summary,checks:l.checks||[],doc_checks:l.doc_checks||[]});
+				} else { runAnalysis(); }
+			})
+			.catch(function(){ runAnalysis(); });
+	}
+
+	function formatDate(dt) {
+		if (!dt) { return ''; }
+		try { return new Date(dt.replace(' ','T')).toLocaleString(undefined,{dateStyle:'short',timeStyle:'short'}); } catch(e){return dt;}
+	}
+
+	historyToggle.addEventListener('click',function(){
+		const expanded=historyToggle.getAttribute('aria-expanded')==='true';
+		historyToggle.setAttribute('aria-expanded',String(!expanded));
+		historyList.hidden=expanded;
+		if (!expanded) {
+			historyList.innerHTML='<p style="font-size:12px;color:var(--af-text-muted,#8a9799);">'+<?php echo wp_json_encode( __( 'Cargando…', 'arriendo-facil' ) ); ?>+'</p>';
+			const url=ajaxUrl+'?action=af_ai_get_doc_analyses&nonce='+encodeURIComponent(aiNonce)+'&guest_id='+encodeURIComponent(guestId);
+			fetch(url).then(function(r){return r.json();}).then(function(json){
+				historyList.innerHTML='';
+				const rows=json&&json.data&&json.data.analyses?json.data.analyses:[];
+				if (!rows.length){historyList.innerHTML='<p style="font-size:12px;color:var(--af-text-muted,#8a9799);">'+<?php echo wp_json_encode( __( 'Sin análisis previos.', 'arriendo-facil' ) ); ?>+'</p>';return;}
+				rows.forEach(function(r,i){
+					const v=r.verdict||'revision_manual';
+					const el=document.createElement('button'); el.type='button'; el.className='af-ai-history-row'+(i===0?' is-current':'');
+					el.innerHTML='<span class="af-ai-history-row__score">'+r.score+'</span><span class="af-ai-history-row__verdict">'+escHtml(verdictLabels[v]||v)+'</span><span class="af-ai-history-row__date">'+escHtml(formatDate(r.analyzed_at))+'</span>';
+					el.addEventListener('click',function(){renderResult({score:r.score,verdict:r.verdict,summary:r.summary,checks:r.checks||[],doc_checks:r.doc_checks||[]});});
+					historyList.appendChild(el);
+				});
+			}).catch(function(){historyList.innerHTML='<p style="color:var(--af-danger,#b03a36);font-size:12px;">'+<?php echo wp_json_encode( __( 'Error al cargar historial.', 'arriendo-facil' ) ); ?>+'</p>';});
+		}
+	});
+
+	document.addEventListener('click', function(e) {
+		const btn = e.target.closest('.af-ai-analyze-docs');
+		if (!btn || btn.disabled) { return; }
+		openModal();
+		openAndCheckHistory();
+	});
+
+	newAnalysisBtn.addEventListener('click', runAnalysis);
+	document.getElementById('af-ai-retry-btn-p').addEventListener('click', runAnalysis);
+}());
 </script>
 <?php endif; ?>

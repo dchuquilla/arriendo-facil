@@ -120,6 +120,62 @@ if ( isset( $_POST['af_test_deepseek_connection'] ) ) {
 	}
 }
 
+if ( isset( $_POST['af_save_google_vision_settings'] ) ) {
+	check_admin_referer( 'af_ai_settings_nonce' );
+
+	if ( ! af_settings_is_locked( 'AF_GOOGLE_VISION_KEY' ) ) {
+		$posted_gv_key = sanitize_text_field( wp_unslash( $_POST['af_google_vision_key'] ?? '' ) );
+		if ( '' !== trim( $posted_gv_key ) ) {
+			update_option( 'af_google_vision_key', $posted_gv_key );
+		}
+	}
+
+	echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Configuración de Google Vision guardada.', 'arriendo-facil' ) . '</p></div>';
+}
+
+if ( isset( $_POST['af_test_google_vision_connection'] ) ) {
+	check_admin_referer( 'af_ai_settings_nonce' );
+
+	$gv_key = defined( 'AF_GOOGLE_VISION_KEY' )
+		? AF_GOOGLE_VISION_KEY
+		: (string) get_option( 'af_google_vision_key', '' );
+
+	if ( '' === trim( $gv_key ) ) {
+		echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'No hay API key de Google Vision configurada.', 'arriendo-facil' ) . '</p></div>';
+	} else {
+		// Test: detectar texto en un pixel blanco (imagen mínima).
+		$tiny_png_b64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwADhQGAWjR9awAAAABJRU5ErkJggg==';
+		$test_body    = wp_json_encode( array(
+			'requests' => array(
+				array(
+					'image'    => array( 'content' => $tiny_png_b64 ),
+					'features' => array( array( 'type' => 'TEXT_DETECTION', 'maxResults' => 1 ) ),
+				),
+			),
+		) );
+		$resp = wp_remote_post(
+			'https://vision.googleapis.com/v1/images:annotate?key=' . rawurlencode( $gv_key ),
+			array(
+				'timeout' => 15,
+				'headers' => array( 'Content-Type' => 'application/json' ),
+				'body'    => $test_body,
+			)
+		);
+		if ( is_wp_error( $resp ) ) {
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( 'Google Vision: ' . $resp->get_error_message() ) . '</p></div>';
+		} else {
+			$code = (int) wp_remote_retrieve_response_code( $resp );
+			$data = json_decode( wp_remote_retrieve_body( $resp ), true );
+			if ( 200 === $code && isset( $data['responses'] ) ) {
+				echo '<div class="notice notice-success is-dismissible"><p><strong>' . esc_html__( 'Conectado.', 'arriendo-facil' ) . '</strong> ' . esc_html__( 'La API de Google Vision responde correctamente.', 'arriendo-facil' ) . '</p></div>';
+			} else {
+				$err = isset( $data['error']['message'] ) ? $data['error']['message'] : "HTTP $code";
+				echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( 'Google Vision: ' . $err ) . '</p></div>';
+			}
+		}
+	}
+}
+
 if ( isset( $_POST['af_save_storage_credentials'] ) ) {
 	check_admin_referer( 'af_ai_settings_nonce' );
 
@@ -236,6 +292,9 @@ $owner_safe_human     = size_format( $owner_safe_total );
 $ds_key_locked = af_settings_is_locked( 'AF_DEEPSEEK_KEY' );
 $has_ds_key    = class_exists( 'Arriendo_Facil_AI_Doc_Analyzer' ) && Arriendo_Facil_AI_Doc_Analyzer::has_api_key();
 
+$gv_key_locked = af_settings_is_locked( 'AF_GOOGLE_VISION_KEY' );
+$has_gv_key    = class_exists( 'Arriendo_Facil_AI_Doc_Analyzer' ) && Arriendo_Facil_AI_Doc_Analyzer::has_google_vision_key();
+
 $ai_url_locked            = af_settings_is_locked( 'AF_AI_API_URL' );
 $ai_key_locked            = af_settings_is_locked( 'AF_AI_API_KEY' );
 $provider_locked          = af_settings_is_locked( 'AF_STORAGE_PROVIDER' );
@@ -315,6 +374,25 @@ $any_storage_field_locked = $provider_locked || $access_key_locked || $secret_ke
 			</div>
 			<span class="af-pill af-pill--<?php echo esc_attr( $ds_status_var ); ?> af-service-card__pill">
 				<?php echo esc_html( $has_ds_key ? __( 'Activo', 'arriendo-facil' ) : __( 'Pendiente', 'arriendo-facil' ) ); ?>
+			</span>
+		</article>
+
+		<?php
+		$gv_status_var  = $has_gv_key ? 'success' : 'warning';
+		$gv_status_text = $has_gv_key
+			? ( $gv_key_locked ? __( 'API key definida en wp-config', 'arriendo-facil' ) : __( 'API key configurada', 'arriendo-facil' ) )
+			: __( 'Sin configurar — OCR de fotos desactivado', 'arriendo-facil' );
+		?>
+		<article class="af-service-card af-service-card--<?php echo esc_attr( $gv_status_var ); ?>" role="listitem">
+			<div class="af-service-card__icon" aria-hidden="true">
+				<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M2 12C2 12 5 5 12 5s10 7 10 7-3 7-10 7S2 12 2 12z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+			</div>
+			<div class="af-service-card__body">
+				<div class="af-service-card__label"><?php esc_html_e( 'Google Vision OCR', 'arriendo-facil' ); ?></div>
+				<div class="af-service-card__status"><?php echo esc_html( $gv_status_text ); ?></div>
+			</div>
+			<span class="af-pill af-pill--<?php echo esc_attr( $gv_status_var ); ?> af-service-card__pill">
+				<?php echo esc_html( $has_gv_key ? __( 'Activo', 'arriendo-facil' ) : __( 'Opcional', 'arriendo-facil' ) ); ?>
 			</span>
 		</article>
 
@@ -482,6 +560,53 @@ $any_storage_field_locked = $provider_locked || $access_key_locked || $secret_ke
 		</p>
 		<p class="description">
 			<?php esc_html_e( 'Esta prueba envía una petición mínima a DeepSeek para verificar que la clave funciona. No consume créditos significativos.', 'arriendo-facil' ); ?>
+		</p>
+		</section>
+
+		<section class="af-section">
+			<header class="af-section__header">
+				<div>
+					<h2 class="af-section__title"><?php esc_html_e( 'Google Vision OCR', 'arriendo-facil' ); ?></h2>
+					<p class="af-section__subtitle"><?php esc_html_e( 'Lectura automática de documentos escaneados (fotos/imágenes). Opcional pero recomendado.', 'arriendo-facil' ); ?></p>
+				</div>
+			</header>
+
+		<p class="description">
+			<?php esc_html_e( 'Cuando un documento está guardado como foto escaneada (sin texto), Google Vision lee el contenido y lo envía a DeepSeek para verificación. Sin esta clave, los documentos escaneados aparecen como "requiere revisión manual".', 'arriendo-facil' ); ?>
+			<br>
+			<?php esc_html_e( 'La clave nunca se muestra en pantalla una vez guardada. Para máxima seguridad, defínela en wp-config.php como constante AF_GOOGLE_VISION_KEY.', 'arriendo-facil' ); ?>
+		</p>
+
+		<table class="form-table">
+			<tr>
+				<th scope="row">
+					<label for="af_google_vision_key"><?php esc_html_e( 'Google Vision API Key', 'arriendo-facil' ); ?></label>
+				</th>
+				<td>
+					<input type="password" id="af_google_vision_key" name="af_google_vision_key"
+						value=""
+						class="regular-text" autocomplete="new-password" <?php disabled( $gv_key_locked ); ?> />
+					<p class="description">
+						<?php if ( $has_gv_key && ! $gv_key_locked ) : ?>
+							<?php esc_html_e( 'Hay una clave configurada. Deja el campo vacío para conservarla.', 'arriendo-facil' ); ?>
+						<?php elseif ( $gv_key_locked ) : ?>
+							<?php esc_html_e( 'Definida en wp-config.php como AF_GOOGLE_VISION_KEY. No se puede editar aquí.', 'arriendo-facil' ); ?>
+						<?php else : ?>
+							<?php esc_html_e( 'Obtén tu clave en console.cloud.google.com → APIs y servicios → Credenciales. Activa "Cloud Vision API" antes de crear la clave.', 'arriendo-facil' ); ?>
+						<?php endif; ?>
+					</p>
+				</td>
+			</tr>
+		</table>
+
+		<p class="submit">
+			<input type="submit" name="af_save_google_vision_settings" class="button button-primary"
+				value="<?php esc_attr_e( 'Guardar Google Vision', 'arriendo-facil' ); ?>" />
+			<input type="submit" name="af_test_google_vision_connection" class="button button-secondary"
+				value="<?php esc_attr_e( 'Test conexión Google Vision', 'arriendo-facil' ); ?>" />
+		</p>
+		<p class="description">
+			<?php esc_html_e( 'Esta prueba envía una imagen mínima a Google Vision para verificar que la clave funciona. No consume créditos.', 'arriendo-facil' ); ?>
 		</p>
 		</section>
 

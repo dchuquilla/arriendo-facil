@@ -49,7 +49,7 @@ if ( null !== $scope_ids ) {
 	$aviso_where .= ' AND accommodation_id IN (' . Arriendo_Facil_Tenancy::ids_in_clause( $scope_ids ) . ')';
 }
 
-$aviso_where .= ' ORDER BY id DESC LIMIT 150';
+$aviso_where .= ' ORDER BY id ASC LIMIT 150';
 
 $avisos = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . Arriendo_Facil_Aviso::table() . ' WHERE ' . $aviso_where, $aviso_params ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 
@@ -167,7 +167,7 @@ foreach ( (array) $avisos as $av ) {
 							<th><?php esc_html_e( 'Acción', 'arriendo-facil' ); ?></th>
 						</tr>
 					</thead>
-					<tbody>
+					<tbody id="af-avisos-tbody">
 						<?php foreach ( $avisos as $aviso ) : ?>
 							<?php
 							$is_read = ( 'read' === $aviso->status );
@@ -203,6 +203,7 @@ foreach ( (array) $avisos as $av ) {
 						<?php endforeach; ?>
 					</tbody>
 				</table>
+				<nav class="af-pagination" id="af-avisos-pagination" aria-label="<?php esc_attr_e( 'Paginación de avisos', 'arriendo-facil' ); ?>"></nav>
 			<?php endif; ?>
 		</section>
 	</div>
@@ -300,6 +301,19 @@ foreach ( (array) $avisos as $av ) {
 	}
 
 	var modal = document.getElementById('af-modal-aviso');
+	(function () {
+		function init() {
+			if (typeof window.afPaginate === 'function') {
+				window.afPaginate('af-avisos-tbody', 'af-avisos-pagination', 'tr');
+			}
+		}
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', init);
+		} else {
+			init();
+		}
+	}());
+
 	if (modal) {
 		modal.querySelectorAll('[data-af-aviso-modal-close]').forEach(function (btn) {
 			btn.addEventListener('click', function () { modal.classList.remove('is-open'); });

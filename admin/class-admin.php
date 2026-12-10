@@ -2334,6 +2334,26 @@ array(
 			);
 		}
 
+		$pagination_js_path = ARRIENDO_FACIL_PLUGIN_DIR . 'assets/js/af-pagination.js';
+		if ( file_exists( $pagination_js_path ) ) {
+			wp_enqueue_script(
+				'af-pagination',
+				ARRIENDO_FACIL_PLUGIN_URL . 'assets/js/af-pagination.js',
+				array(),
+				(string) filemtime( $pagination_js_path ),
+				true
+			);
+			wp_localize_script(
+				'af-pagination',
+				'afPaginationI18n',
+				array(
+					'prev' => __( 'Anterior', 'arriendo-facil' ),
+					'next' => __( 'Siguiente', 'arriendo-facil' ),
+					'of'   => __( 'de', 'arriendo-facil' ),
+				)
+			);
+		}
+
 		// Rebrand the WordPress native dashboard only on index.php.
 		if ( 'index.php' === $hook ) {
 			wp_enqueue_style(

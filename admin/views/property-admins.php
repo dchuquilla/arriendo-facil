@@ -310,7 +310,7 @@ $totals_platform = array(
 					<th><?php esc_html_e( 'Acciones', 'arriendo-facil' ); ?></th>
 				</tr>
 			</thead>
-			<tbody>
+			<tbody id="af-padmins-tbody">
 				<?php if ( empty( $rows ) ) : ?>
 					<tr><td colspan="9"><?php esc_html_e( 'Aún no hay gestores de propiedades licenciados.', 'arriendo-facil' ); ?></td></tr>
 				<?php else : ?>
@@ -330,7 +330,7 @@ $totals_platform = array(
 						);
 						$badge = isset( $doc_badges[ $row['doc_status'] ] ) ? $doc_badges[ $row['doc_status'] ] : $doc_badges['pendiente'];
 						?>
-						<tr>
+						<tr class="af-padmin-row">
 							<td data-label="<?php esc_attr_e( 'Gestor', 'arriendo-facil' ); ?>">
 								<strong><?php echo esc_html( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?></strong><br />
 								<span style="color:#666;"><?php echo esc_html( $admin_user->user_email ); ?></span>
@@ -413,6 +413,7 @@ $totals_platform = array(
 				<?php endif; ?>
 			</tbody>
 		</table>
+		<nav class="af-pagination" id="af-padmins-pagination" aria-label="<?php esc_attr_e( 'Paginación de gestores', 'arriendo-facil' ); ?>"></nav>
 	</div>
 
 	<?php Arriendo_Facil_Account_Deletion::render_admin_section(); ?>
@@ -861,4 +862,19 @@ $totals_platform = array(
 		});
 	});
 })();
+</script>
+
+<script>
+(function () {
+	function init() {
+		if (typeof window.afPaginate === 'function') {
+			window.afPaginate('af-padmins-tbody', 'af-padmins-pagination', '.af-padmin-row');
+		}
+	}
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', init);
+	} else {
+		init();
+	}
+}());
 </script>

@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 global $wpdb;
 
 $contacts = $wpdb->get_results(
-	"SELECT * FROM {$wpdb->prefix}af_owner_contacts ORDER BY created_at DESC LIMIT 100"
+	"SELECT * FROM {$wpdb->prefix}af_owner_contacts ORDER BY created_at ASC LIMIT 100"
 );
 
 $owner_accommodations = array();
@@ -260,7 +260,7 @@ $current_user_id = (int) get_current_user_id();
                 <th><?php esc_html_e( 'Actions', 'arriendo-facil' ); ?></th>
 			</tr>
 		</thead>
-		<tbody>
+		<tbody id="af-owner-contacts-tbody">
 			<?php if ( $contacts ) : ?>
 				<?php foreach ( $contacts as $contact ) : ?>
                     <?php
@@ -376,7 +376,23 @@ $current_user_id = (int) get_current_user_id();
 			<?php endif; ?>
 		</tbody>
 	</table>
+	<nav class="af-pagination" id="af-owner-contacts-pagination" aria-label="<?php esc_attr_e( 'Paginación de propietarios', 'arriendo-facil' ); ?>"></nav>
 	</section>
+
+    <script>
+(function () {
+	function init() {
+		if (typeof window.afPaginate === 'function') {
+			window.afPaginate('af-owner-contacts-tbody', 'af-owner-contacts-pagination', '.af-owner-contact-row');
+		}
+	}
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', init);
+	} else {
+		init();
+	}
+}());
+</script>
 
     <div id="af-legal-agent-modal" class="af-modal" hidden>
         <div class="af-modal__backdrop" data-af-close-modal="1"></div>

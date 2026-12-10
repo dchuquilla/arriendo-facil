@@ -54,13 +54,6 @@ if ( isset( $_POST['af_save_ai_settings'] ) ) {
 		}
 	}
 
-	if ( ! af_settings_is_locked( 'AF_DEEPSEEK_KEY' ) ) {
-		$posted_ds_key = sanitize_text_field( wp_unslash( $_POST['af_deepseek_api_key'] ?? '' ) );
-		if ( '' !== trim( $posted_ds_key ) ) {
-			update_option( 'af_deepseek_api_key', $posted_ds_key );
-		}
-	}
-
 	if ( ! af_settings_is_locked( 'AF_CONTRACT_PROCESSING_METHOD' ) ) {
 		$method = sanitize_key( wp_unslash( $_POST['af_contract_processing_method'] ?? 'markdown' ) );
 		if ( in_array( $method, array( 'markdown', 'direct_xml' ), true ) ) {
@@ -69,6 +62,62 @@ if ( isset( $_POST['af_save_ai_settings'] ) ) {
 	}
 
 	echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Ajustes saved.', 'arriendo-facil' ) . '</p></div>';
+}
+
+if ( isset( $_POST['af_save_deepseek_settings'] ) ) {
+	check_admin_referer( 'af_ai_settings_nonce' );
+
+	if ( ! af_settings_is_locked( 'AF_DEEPSEEK_KEY' ) ) {
+		$posted_ds_key = sanitize_text_field( wp_unslash( $_POST['af_deepseek_api_key'] ?? '' ) );
+		if ( '' !== trim( $posted_ds_key ) ) {
+			// Store the key - never echoed back to the browser.
+			update_option( 'af_deepseek_api_key', $posted_ds_key );
+		}
+	}
+
+	echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Configuración de DeepSeek guardada.', 'arriendo-facil' ) . '</p></div>';
+}
+
+if ( isset( $_POST['af_test_deepseek_connection'] ) ) {
+	check_admin_referer( 'af_ai_settings_nonce' );
+
+	if ( ! class_exists( 'Arriendo_Facil_AI_Doc_Analyzer' ) || ! Arriendo_Facil_AI_Doc_Analyzer::has_api_key() ) {
+		echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'No hay API key de DeepSeek configurada.', 'arriendo-facil' ) . '</p></div>';
+	} else {
+		$ds_key = af_settings_is_locked( 'AF_DEEPSEEK_KEY' )
+			? ( defined( 'AF_DEEPSEEK_KEY' ) ? AF_DEEPSEEK_KEY : '' )
+			: (string) get_option( 'af_deepseek_api_key', '' );
+
+		$test_body = wp_json_encode( array(
+			'model'      => 'deepseek-chat',
+			'messages'   => array(
+				array( 'role' => 'user', 'content' => 'Responde solo con la palabra: OK' ),
+			),
+			'max_tokens' => 5,
+		) );
+
+		$resp = wp_remote_post( 'https://api.deepseek.com/v1/chat/completions', array(
+			'timeout' => 15,
+			'headers' => array(
+				'Authorization' => 'Bearer ' . $ds_key,
+				'Content-Type'  => 'application/json',
+			),
+			'body' => $test_body,
+		) );
+
+		if ( is_wp_error( $resp ) ) {
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( 'DeepSeek: ' . $resp->get_error_message() ) . '</p></div>';
+		} else {
+			$code = (int) wp_remote_retrieve_response_code( $resp );
+			$data = json_decode( wp_remote_retrieve_body( $resp ), true );
+			if ( 200 === $code && isset( $data['choices'][0]['message']['content'] ) ) {
+				echo '<div class="notice notice-success is-dismissible"><p><strong>' . esc_html__( 'Conectado.', 'arriendo-facil' ) . '</strong> ' . esc_html__( 'La API de DeepSeek responde correctamente.', 'arriendo-facil' ) . '</p></div>';
+			} else {
+				$err = isset( $data['error']['message'] ) ? $data['error']['message'] : "HTTP $code";
+				echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( 'DeepSeek: ' . $err ) . '</p></div>';
+			}
+		}
+	}
 }
 
 if ( isset( $_POST['af_save_storage_credentials'] ) ) {
@@ -184,6 +233,9 @@ $php_upload_max_human = size_format( $php_upload_max_bytes );
 $php_post_max_human   = size_format( $php_post_max_bytes );
 $owner_safe_human     = size_format( $owner_safe_total );
 
+$ds_key_locked = af_settings_is_locked( 'AF_DEEPSEEK_KEY' );
+$has_ds_key    = class_exists( 'Arriendo_Facil_AI_Doc_Analyzer' ) && Arriendo_Facil_AI_Doc_Analyzer::has_api_key();
+
 $ai_url_locked            = af_settings_is_locked( 'AF_AI_API_URL' );
 $ai_key_locked            = af_settings_is_locked( 'AF_AI_API_KEY' );
 $provider_locked          = af_settings_is_locked( 'AF_STORAGE_PROVIDER' );
@@ -227,6 +279,11 @@ $any_storage_field_locked = $provider_locked || $access_key_locked || $secret_ke
 		$r2_status_text = __( 'Credenciales sin verificar', 'arriendo-facil' );
 	}
 
+	$ds_status_var  = $has_ds_key ? 'success' : 'danger';
+	$ds_status_text = $has_ds_key
+		? ( $ds_key_locked ? __( 'API key definida en wp-config', 'arriendo-facil' ) : __( 'API key configurada', 'arriendo-facil' ) )
+		: __( 'Falta API key de DeepSeek', 'arriendo-facil' );
+
 	$docx_status_var  = $pandoc_available ? 'success' : 'warning';
 	$docx_status_text = $pandoc_available
 		? __( 'Pandoc disponible', 'arriendo-facil' )
@@ -245,6 +302,19 @@ $any_storage_field_locked = $provider_locked || $access_key_locked || $secret_ke
 			</div>
 			<span class="af-pill af-pill--<?php echo esc_attr( $ai_status_var ); ?> af-service-card__pill">
 				<?php echo esc_html( $has_ai_key ? __( 'Activo', 'arriendo-facil' ) : __( 'Pendiente', 'arriendo-facil' ) ); ?>
+			</span>
+		</article>
+
+		<article class="af-service-card af-service-card--<?php echo esc_attr( $ds_status_var ); ?>" role="listitem">
+			<div class="af-service-card__icon" aria-hidden="true">
+				<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M9.5 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 3l-6 6m0 0v-4m0 4h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+			</div>
+			<div class="af-service-card__body">
+				<div class="af-service-card__label"><?php esc_html_e( 'DeepSeek AI', 'arriendo-facil' ); ?></div>
+				<div class="af-service-card__status"><?php echo esc_html( $ds_status_text ); ?></div>
+			</div>
+			<span class="af-pill af-pill--<?php echo esc_attr( $ds_status_var ); ?> af-service-card__pill">
+				<?php echo esc_html( $has_ds_key ? __( 'Activo', 'arriendo-facil' ) : __( 'Pendiente', 'arriendo-facil' ) ); ?>
 			</span>
 		</article>
 
@@ -333,29 +403,6 @@ $any_storage_field_locked = $provider_locked || $access_key_locked || $secret_ke
 			</tr>
 			<tr>
 				<th scope="row">
-					<label for="af_deepseek_api_key"><?php esc_html_e( 'DeepSeek API Key', 'arriendo-facil' ); ?></label>
-				</th>
-				<td>
-					<?php
-					$ds_key_locked  = af_settings_is_locked( 'AF_DEEPSEEK_KEY' );
-					$has_ds_key     = class_exists( 'Arriendo_Facil_AI_Doc_Analyzer' ) && Arriendo_Facil_AI_Doc_Analyzer::has_api_key();
-					?>
-					<input type="password" id="af_deepseek_api_key" name="af_deepseek_api_key"
-						value=""
-						class="regular-text" autocomplete="off" <?php disabled( $ds_key_locked ); ?> />
-					<p class="description">
-						<?php esc_html_e( 'API key for DeepSeek — used to analyze tenant documents with AI.', 'arriendo-facil' ); ?>
-						<?php if ( $has_ds_key && ! $ds_key_locked ) : ?>
-							<br /><?php esc_html_e( 'A key is already configured. Leave blank to keep the current key.', 'arriendo-facil' ); ?>
-						<?php endif; ?>
-						<?php if ( $ds_key_locked ) : ?>
-							<br /><?php esc_html_e( 'Defined in wp-config.php as AF_DEEPSEEK_KEY and cannot be edited here.', 'arriendo-facil' ); ?>
-						<?php endif; ?>
-					</p>
-				</td>
-			</tr>
-			<tr>
-				<th scope="row">
 					<label for="af_contract_processing_method"><?php esc_html_e( 'Contract Processing Method', 'arriendo-facil' ); ?></label>
 				</th>
 				<td>
@@ -384,12 +431,57 @@ $any_storage_field_locked = $provider_locked || $access_key_locked || $secret_ke
 
 		<p class="submit">
 			<input type="submit" name="af_save_ai_settings" class="button button-primary"
-				value="<?php esc_attr_e( 'Save Ajustes', 'arriendo-facil' ); ?>" />
+				value="<?php esc_attr_e( 'Guardar Claude', 'arriendo-facil' ); ?>" />
 			<input type="submit" name="af_test_owner_data" class="button button-secondary"
-				value="<?php esc_attr_e( 'Test Claude Connection', 'arriendo-facil' ); ?>" />
+				value="<?php esc_attr_e( 'Test conexión Claude', 'arriendo-facil' ); ?>" />
 		</p>
 		<p class="description">
-			<?php esc_html_e( 'Esta prueba envia registros de propietarios a Claude y valida la conectividad con Anthropic. No esta relacionada con la configuracion del proveedor en la nube.', 'arriendo-facil' ); ?>
+			<?php esc_html_e( 'Esta prueba envía registros de propietarios a Claude y valida la conectividad con Anthropic.', 'arriendo-facil' ); ?>
+		</p>
+		</section>
+
+		<section class="af-section">
+			<header class="af-section__header">
+				<div>
+					<h2 class="af-section__title"><?php esc_html_e( 'DeepSeek AI', 'arriendo-facil' ); ?></h2>
+					<p class="af-section__subtitle"><?php esc_html_e( 'Credenciales de DeepSeek para el análisis automático de documentos de inquilinos.', 'arriendo-facil' ); ?></p>
+				</div>
+			</header>
+
+		<p class="description">
+			<?php esc_html_e( 'La clave nunca se muestra en pantalla una vez guardada. Para máxima seguridad, defínela en wp-config.php como constante AF_DEEPSEEK_KEY en lugar de guardarla en la base de datos.', 'arriendo-facil' ); ?>
+		</p>
+
+		<table class="form-table">
+			<tr>
+				<th scope="row">
+					<label for="af_deepseek_api_key"><?php esc_html_e( 'DeepSeek API Key', 'arriendo-facil' ); ?></label>
+				</th>
+				<td>
+					<input type="password" id="af_deepseek_api_key" name="af_deepseek_api_key"
+						value=""
+						class="regular-text" autocomplete="new-password" <?php disabled( $ds_key_locked ); ?> />
+					<p class="description">
+						<?php if ( $has_ds_key && ! $ds_key_locked ) : ?>
+							<?php esc_html_e( 'Hay una clave configurada. Deja el campo vacío para conservarla.', 'arriendo-facil' ); ?>
+						<?php elseif ( $ds_key_locked ) : ?>
+							<?php esc_html_e( 'Definida en wp-config.php como AF_DEEPSEEK_KEY. No se puede editar aquí.', 'arriendo-facil' ); ?>
+						<?php else : ?>
+							<?php esc_html_e( 'Obtén tu clave en platform.deepseek.com. Se usa para verificar documentos de inquilinos.', 'arriendo-facil' ); ?>
+						<?php endif; ?>
+					</p>
+				</td>
+			</tr>
+		</table>
+
+		<p class="submit">
+			<input type="submit" name="af_save_deepseek_settings" class="button button-primary"
+				value="<?php esc_attr_e( 'Guardar DeepSeek', 'arriendo-facil' ); ?>" />
+			<input type="submit" name="af_test_deepseek_connection" class="button button-secondary"
+				value="<?php esc_attr_e( 'Test conexión DeepSeek', 'arriendo-facil' ); ?>" />
+		</p>
+		<p class="description">
+			<?php esc_html_e( 'Esta prueba envía una petición mínima a DeepSeek para verificar que la clave funciona. No consume créditos significativos.', 'arriendo-facil' ); ?>
 		</p>
 		</section>
 

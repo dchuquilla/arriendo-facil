@@ -105,6 +105,7 @@ require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-account-deletion.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-property-admin-onboarding.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-review.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ai-service.php';
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ai-doc-analyzer.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/billing/class-sri-config.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/billing/class-sri-audit.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/billing/class-sri-clave-acceso.php';
@@ -299,6 +300,7 @@ function arriendo_facil_init() {
 		'Arriendo_Facil_Property_Admin_Registration',
 		'Arriendo_Facil_Property_Admin_Onboarding',
 		'Arriendo_Facil_Document_Verification',
+		'Arriendo_Facil_AI_Doc_Analyzer',
 		'Arriendo_Facil_Review',
 		'Arriendo_Facil_Catalog_Groups',
 		'Arriendo_Facil_Catalogs',

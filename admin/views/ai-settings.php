@@ -54,6 +54,13 @@ if ( isset( $_POST['af_save_ai_settings'] ) ) {
 		}
 	}
 
+	if ( ! af_settings_is_locked( 'AF_DEEPSEEK_KEY' ) ) {
+		$posted_ds_key = sanitize_text_field( wp_unslash( $_POST['af_deepseek_api_key'] ?? '' ) );
+		if ( '' !== trim( $posted_ds_key ) ) {
+			update_option( 'af_deepseek_api_key', $posted_ds_key );
+		}
+	}
+
 	if ( ! af_settings_is_locked( 'AF_CONTRACT_PROCESSING_METHOD' ) ) {
 		$method = sanitize_key( wp_unslash( $_POST['af_contract_processing_method'] ?? 'markdown' ) );
 		if ( in_array( $method, array( 'markdown', 'direct_xml' ), true ) ) {
@@ -320,6 +327,29 @@ $any_storage_field_locked = $provider_locked || $access_key_locked || $secret_ke
 						<?php endif; ?>
 						<?php if ( $ai_key_locked ) : ?>
 							<br /><?php esc_html_e( 'This value is defined in wp-config.php and cannot be edited here.', 'arriendo-facil' ); ?>
+						<?php endif; ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row">
+					<label for="af_deepseek_api_key"><?php esc_html_e( 'DeepSeek API Key', 'arriendo-facil' ); ?></label>
+				</th>
+				<td>
+					<?php
+					$ds_key_locked  = af_settings_is_locked( 'AF_DEEPSEEK_KEY' );
+					$has_ds_key     = class_exists( 'Arriendo_Facil_AI_Doc_Analyzer' ) && Arriendo_Facil_AI_Doc_Analyzer::has_api_key();
+					?>
+					<input type="password" id="af_deepseek_api_key" name="af_deepseek_api_key"
+						value=""
+						class="regular-text" autocomplete="off" <?php disabled( $ds_key_locked ); ?> />
+					<p class="description">
+						<?php esc_html_e( 'API key for DeepSeek — used to analyze tenant documents with AI.', 'arriendo-facil' ); ?>
+						<?php if ( $has_ds_key && ! $ds_key_locked ) : ?>
+							<br /><?php esc_html_e( 'A key is already configured. Leave blank to keep the current key.', 'arriendo-facil' ); ?>
+						<?php endif; ?>
+						<?php if ( $ds_key_locked ) : ?>
+							<br /><?php esc_html_e( 'Defined in wp-config.php as AF_DEEPSEEK_KEY and cannot be edited here.', 'arriendo-facil' ); ?>
 						<?php endif; ?>
 					</p>
 				</td>

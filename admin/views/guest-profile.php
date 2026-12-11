@@ -1146,7 +1146,7 @@ document.addEventListener('DOMContentLoaded', function () {
 		const btn = e.target.closest('.af-ai-analyze-docs');
 		if (!btn || btn.disabled) { return; }
 		openModal();
-		openAndCheckHistory();
+		runAnalysis();
 	});
 
 	newAnalysisBtn.addEventListener('click', runAnalysis);

@@ -1752,7 +1752,7 @@ if ( $is_owner ) {
 		activeGuestName = btn.getAttribute('data-guest-name') || '';
 		subtitle.textContent = activeGuestName;
 		openModal();
-		openAndCheckHistory(activeGuestId);
+		runAnalysis(activeGuestId);
 	});
 
 	newAnalysisBtn.addEventListener('click', function () {

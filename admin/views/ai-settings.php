@@ -95,7 +95,7 @@ if ( isset( $_POST['af_test_gemini_connection'] ) ) {
 		) );
 
 		$resp = wp_remote_post(
-			'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=' . rawurlencode( $gemini_key ),
+			'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' . rawurlencode( $gemini_key ),
 			array(
 				'timeout' => 15,
 				'headers' => array( 'Content-Type' => 'application/json' ),

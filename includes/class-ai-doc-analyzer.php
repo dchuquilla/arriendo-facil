@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Arriendo_Facil_AI_Doc_Analyzer {
 
 	const TABLE         = 'af_guest_ai_analyses';
-	const MODEL         = 'gemini-2.0-flash';
+	const MODEL         = 'gemini-3.8-flash';
 	const COOLDOWN      = 60;
 	const HISTORY_LIMIT = 10;
 

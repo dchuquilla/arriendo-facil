@@ -369,22 +369,6 @@ $any_storage_field_locked = $provider_locked || $access_key_locked || $secret_ke
 		<table class="form-table">
 			<tr>
 				<th scope="row">
-					<label for="af_ai_api_url"><?php esc_html_e( 'Claude API URL (optional)', 'arriendo-facil' ); ?></label>
-				</th>
-				<td>
-					<input type="url" id="af_ai_api_url" name="af_ai_api_url"
-						value="<?php echo esc_attr( $api_url ); ?>"
-						class="regular-text" placeholder="https://api.anthropic.com/v1/messages" <?php disabled( $ai_url_locked ); ?> />
-					<p class="description">
-						<?php esc_html_e( 'Optional override endpoint. Leave empty to use Claude default Messages endpoint.', 'arriendo-facil' ); ?>
-						<?php if ( $ai_url_locked ) : ?>
-							<br /><?php esc_html_e( 'This value is defined in wp-config.php and cannot be edited here.', 'arriendo-facil' ); ?>
-						<?php endif; ?>
-					</p>
-				</td>
-			</tr>
-			<tr>
-				<th scope="row">
 					<label for="af_ai_api_key"><?php esc_html_e( 'Claude API Key', 'arriendo-facil' ); ?></label>
 				</th>
 				<td>

@@ -1,10 +1,10 @@
 <?php
 /**
- * AI-powered tenant document analyzer using Claude.
+ * AI-powered tenant document analyzer using Google Gemini.
  *
- * Sends the PDF documents (text-based or scanned) directly to Claude, which
- * reads them natively and returns a structured JSON analysis with confidence
- * score, verdict, and per-document results stored in af_guest_ai_analyses.
+ * Sends PDFs (text-based or scanned) directly to Gemini 1.5 Flash, which reads
+ * them natively and returns a structured JSON analysis. Free tier: up to 1,500
+ * requests/day at no cost.
  *
  * @package Arriendo_Facil
  */
@@ -16,9 +16,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Arriendo_Facil_AI_Doc_Analyzer {
 
 	const TABLE         = 'af_guest_ai_analyses';
-	const MODEL         = 'claude-3-5-sonnet-latest';
-	const COOLDOWN      = 60;  // seconds between analyses for the same guest
-	const HISTORY_LIMIT = 10;  // max history rows to return
+	const MODEL         = 'gemini-1.5-flash';
+	const COOLDOWN      = 60;
+	const HISTORY_LIMIT = 10;
 
 	public function __construct() {
 		add_action( 'wp_ajax_af_ai_analyze_guest_docs', array( $this, 'ajax_analyze' ) );
@@ -46,7 +46,7 @@ class Arriendo_Facil_AI_Doc_Analyzer {
 				score         TINYINT UNSIGNED NOT NULL DEFAULT 0,
 				verdict       VARCHAR(20) NOT NULL DEFAULT 'revision_manual',
 				result_json   LONGTEXT NOT NULL,
-				model         VARCHAR(60) NOT NULL DEFAULT 'claude-3-5-sonnet-latest',
+				model         VARCHAR(60) NOT NULL DEFAULT 'gemini-1.5-flash',
 				PRIMARY KEY   (id),
 				KEY idx_guest (guest_id),
 				KEY idx_date  (analyzed_at)
@@ -54,13 +54,13 @@ class Arriendo_Facil_AI_Doc_Analyzer {
 		);
 	}
 
-	// ── API key (Claude) ──────────────────────────────────────────────────────
+	// ── API key (Gemini) ──────────────────────────────────────────────────────
 
 	private static function api_key() {
-		if ( defined( 'AF_AI_API_KEY' ) && is_string( AF_AI_API_KEY ) && '' !== AF_AI_API_KEY ) {
-			return AF_AI_API_KEY;
+		if ( defined( 'AF_GEMINI_KEY' ) && is_string( AF_GEMINI_KEY ) && '' !== AF_GEMINI_KEY ) {
+			return AF_GEMINI_KEY;
 		}
-		return (string) get_option( 'af_ai_api_key', '' );
+		return (string) get_option( 'af_gemini_api_key', '' );
 	}
 
 	public static function has_api_key() {
@@ -77,7 +77,7 @@ class Arriendo_Facil_AI_Doc_Analyzer {
 		}
 
 		if ( ! self::has_api_key() ) {
-			wp_send_json_error( array( 'message' => __( 'API key de Claude no configurada.', 'arriendo-facil' ) ), 400 );
+			wp_send_json_error( array( 'message' => __( 'API key de Gemini no configurada.', 'arriendo-facil' ) ), 400 );
 		}
 
 		$guest_id = isset( $_POST['guest_id'] ) ? absint( wp_unslash( $_POST['guest_id'] ) ) : 0;
@@ -147,7 +147,7 @@ class Arriendo_Facil_AI_Doc_Analyzer {
 			);
 		}
 
-		$result = $this->call_claude( $guest, $docs_data );
+		$result = $this->call_gemini( $guest, $docs_data );
 
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error( array( 'message' => $result->get_error_message() ), 502 );
@@ -221,94 +221,77 @@ class Arriendo_Facil_AI_Doc_Analyzer {
 		return is_wp_error( $resp ) ? '' : (string) wp_remote_retrieve_body( $resp );
 	}
 
-	// ── Claude API ────────────────────────────────────────────────────────────
+	// ── Gemini API ────────────────────────────────────────────────────────────
 
-	private function call_claude( $guest, array $docs_data ) {
+	private function call_gemini( $guest, array $docs_data ) {
 		$key = self::api_key();
 		if ( '' === trim( $key ) ) {
-			return new WP_Error( 'no_key', __( 'API key de Claude no configurada.', 'arriendo-facil' ) );
+			return new WP_Error( 'no_key', __( 'API key de Gemini no configurada.', 'arriendo-facil' ) );
 		}
 
-		$endpoint  = defined( 'AF_AI_API_URL' ) && AF_AI_API_URL ? AF_AI_API_URL : 'https://api.anthropic.com/v1/messages';
 		$labels    = $this->doc_labels();
 		$nombre    = trim( $guest->first_name . ' ' . $guest->last_name );
 		$numero_id = isset( $guest->id_number ) ? trim( (string) $guest->id_number ) : '';
-		$system    = $this->system_prompt( $nombre, $numero_id );
 
-		// Build user message: intro text + one PDF document block per file.
-		$content   = array();
-		$content[] = array(
-			'type' => 'text',
-			'text' => "Nombre del inquilino registrado: {$nombre}\nNúmero de cédula/ID: {$numero_id}\n\nA continuación los documentos subidos para revisión:",
-		);
+		$parts   = array();
+		$parts[] = array( 'text' => $this->system_prompt( $nombre, $numero_id ) );
 
 		foreach ( $docs_data as $d ) {
-			$label     = isset( $labels[ $d['type'] ] ) ? $labels[ $d['type'] ] : ucfirst( str_replace( '_', ' ', $d['type'] ) );
-			$content[] = array( 'type' => 'text', 'text' => "\n--- {$label} ---" );
+			$label   = isset( $labels[ $d['type'] ] ) ? $labels[ $d['type'] ] : ucfirst( str_replace( '_', ' ', $d['type'] ) );
+			$parts[] = array( 'text' => "\n--- {$label} ---" );
 
 			if ( ! empty( $d['bytes'] ) ) {
-				$content[] = array(
-					'type'   => 'document',
-					'source' => array(
-						'type'       => 'base64',
-						'media_type' => 'application/pdf',
-						'data'       => base64_encode( $d['bytes'] ),
+				$parts[] = array(
+					'inline_data' => array(
+						'mime_type' => 'application/pdf',
+						'data'      => base64_encode( $d['bytes'] ),
 					),
 				);
 			} else {
-				$content[] = array(
-					'type' => 'text',
-					'text' => '(No se pudo obtener el archivo de este documento.)',
-				);
+				$parts[] = array( 'text' => '(No se pudo obtener el archivo de este documento.)' );
 			}
 		}
 
-		$content[] = array(
-			'type' => 'text',
-			'text' => "\nResponde ÚNICAMENTE con el JSON indicado. Sin texto adicional ni comillas de código.",
-		);
+		$parts[] = array( 'text' => "\nResponde ÚNICAMENTE con el JSON indicado. Sin texto adicional ni comillas de código." );
 
 		$body = wp_json_encode( array(
-			'model'      => self::MODEL,
-			'max_tokens' => 1200,
-			'system'     => $system,
-			'messages'   => array(
-				array( 'role' => 'user', 'content' => $content ),
+			'contents'         => array(
+				array( 'parts' => $parts ),
+			),
+			'generationConfig' => array(
+				'maxOutputTokens' => 1200,
+				'temperature'     => 0.1,
 			),
 		) );
+
+		$endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' . self::MODEL . ':generateContent?key=' . rawurlencode( $key );
 
 		$response = wp_remote_post( $endpoint, array(
 			'timeout' => 60,
-			'headers' => array(
-				'x-api-key'         => $key,
-				'anthropic-version' => '2023-06-01',
-				'anthropic-beta'    => 'pdfs-2024-09-25',
-				'Content-Type'      => 'application/json',
-			),
-			'body' => $body,
+			'headers' => array( 'Content-Type' => 'application/json' ),
+			'body'    => $body,
 		) );
 
 		if ( is_wp_error( $response ) ) {
-			return new WP_Error( 'claude_http', $response->get_error_message() );
+			return new WP_Error( 'gemini_http', $response->get_error_message() );
 		}
 
 		$http_code = (int) wp_remote_retrieve_response_code( $response );
 		$raw       = (string) wp_remote_retrieve_body( $response );
 		$data      = json_decode( $raw, true );
 
-		if ( 200 !== $http_code || ! isset( $data['content'][0]['text'] ) ) {
+		if ( 200 !== $http_code || ! isset( $data['candidates'][0]['content']['parts'][0]['text'] ) ) {
 			$err = isset( $data['error']['message'] ) ? $data['error']['message'] : "HTTP {$http_code}";
-			return new WP_Error( 'claude_api', 'Claude: ' . wp_strip_all_tags( $err ) );
+			return new WP_Error( 'gemini_api', 'Gemini: ' . wp_strip_all_tags( $err ) );
 		}
 
-		$raw_text = $data['content'][0]['text'];
-		// Strip markdown code fences if the model wrapped the JSON.
+		$raw_text = $data['candidates'][0]['content']['parts'][0]['text'];
 		$raw_text = preg_replace( '/^```(?:json)?\s*/i', '', trim( $raw_text ) );
 		$raw_text = preg_replace( '/\s*```\s*$/', '', $raw_text );
 		$parsed   = json_decode( trim( $raw_text ), true );
 
 		if ( ! is_array( $parsed ) || ! isset( $parsed['score'], $parsed['verdict'] ) ) {
-			return new WP_Error( 'claude_parse', __( 'La IA devolvió un formato inesperado. Intenta de nuevo.', 'arriendo-facil' ) );
+			return new WP_Error( 'gemini_parse', __( 'La IA devolvió un formato inesperado. Intenta de nuevo.', 'arriendo-facil' ) );
 		}
 
 		return $this->sanitize_result( $parsed );

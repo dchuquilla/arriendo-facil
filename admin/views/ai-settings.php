@@ -64,57 +64,55 @@ if ( isset( $_POST['af_save_ai_settings'] ) ) {
 	echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Ajustes saved.', 'arriendo-facil' ) . '</p></div>';
 }
 
-if ( isset( $_POST['af_save_deepseek_settings'] ) ) {
+if ( isset( $_POST['af_save_gemini_settings'] ) ) {
 	check_admin_referer( 'af_ai_settings_nonce' );
 
-	if ( ! af_settings_is_locked( 'AF_DEEPSEEK_KEY' ) ) {
-		$posted_ds_key = sanitize_text_field( wp_unslash( $_POST['af_deepseek_api_key'] ?? '' ) );
-		if ( '' !== trim( $posted_ds_key ) ) {
-			// Store the key - never echoed back to the browser.
-			update_option( 'af_deepseek_api_key', $posted_ds_key );
+	if ( ! af_settings_is_locked( 'AF_GEMINI_KEY' ) ) {
+		$posted_gemini_key = sanitize_text_field( wp_unslash( $_POST['af_gemini_api_key'] ?? '' ) );
+		if ( '' !== trim( $posted_gemini_key ) ) {
+			update_option( 'af_gemini_api_key', $posted_gemini_key );
 		}
 	}
 
-	echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Configuración de DeepSeek guardada.', 'arriendo-facil' ) . '</p></div>';
+	echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Configuración de Gemini guardada.', 'arriendo-facil' ) . '</p></div>';
 }
 
-if ( isset( $_POST['af_test_deepseek_connection'] ) ) {
+if ( isset( $_POST['af_test_gemini_connection'] ) ) {
 	check_admin_referer( 'af_ai_settings_nonce' );
 
-	if ( ! class_exists( 'Arriendo_Facil_AI_Doc_Analyzer' ) || ! Arriendo_Facil_AI_Doc_Analyzer::has_api_key() ) {
-		echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'No hay API key de DeepSeek configurada.', 'arriendo-facil' ) . '</p></div>';
+	$gemini_key = defined( 'AF_GEMINI_KEY' ) && AF_GEMINI_KEY
+		? AF_GEMINI_KEY
+		: (string) get_option( 'af_gemini_api_key', '' );
+
+	if ( '' === trim( $gemini_key ) ) {
+		echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'No hay API key de Gemini configurada.', 'arriendo-facil' ) . '</p></div>';
 	} else {
-		$ds_key = af_settings_is_locked( 'AF_DEEPSEEK_KEY' )
-			? ( defined( 'AF_DEEPSEEK_KEY' ) ? AF_DEEPSEEK_KEY : '' )
-			: (string) get_option( 'af_deepseek_api_key', '' );
-
 		$test_body = wp_json_encode( array(
-			'model'      => 'deepseek-chat',
-			'messages'   => array(
-				array( 'role' => 'user', 'content' => 'Responde solo con la palabra: OK' ),
+			'contents'         => array(
+				array( 'parts' => array( array( 'text' => 'Responde solo con la palabra: OK' ) ) ),
 			),
-			'max_tokens' => 5,
+			'generationConfig' => array( 'maxOutputTokens' => 5 ),
 		) );
 
-		$resp = wp_remote_post( 'https://api.deepseek.com/v1/chat/completions', array(
-			'timeout' => 15,
-			'headers' => array(
-				'Authorization' => 'Bearer ' . $ds_key,
-				'Content-Type'  => 'application/json',
-			),
-			'body' => $test_body,
-		) );
+		$resp = wp_remote_post(
+			'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=' . rawurlencode( $gemini_key ),
+			array(
+				'timeout' => 15,
+				'headers' => array( 'Content-Type' => 'application/json' ),
+				'body'    => $test_body,
+			)
+		);
 
 		if ( is_wp_error( $resp ) ) {
-			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( 'DeepSeek: ' . $resp->get_error_message() ) . '</p></div>';
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( 'Gemini: ' . $resp->get_error_message() ) . '</p></div>';
 		} else {
 			$code = (int) wp_remote_retrieve_response_code( $resp );
 			$data = json_decode( wp_remote_retrieve_body( $resp ), true );
-			if ( 200 === $code && isset( $data['choices'][0]['message']['content'] ) ) {
-				echo '<div class="notice notice-success is-dismissible"><p><strong>' . esc_html__( 'Conectado.', 'arriendo-facil' ) . '</strong> ' . esc_html__( 'La API de DeepSeek responde correctamente.', 'arriendo-facil' ) . '</p></div>';
+			if ( 200 === $code && isset( $data['candidates'][0]['content']['parts'][0]['text'] ) ) {
+				echo '<div class="notice notice-success is-dismissible"><p><strong>' . esc_html__( 'Conectado.', 'arriendo-facil' ) . '</strong> ' . esc_html__( 'La API de Gemini responde correctamente.', 'arriendo-facil' ) . '</p></div>';
 			} else {
 				$err = isset( $data['error']['message'] ) ? $data['error']['message'] : "HTTP $code";
-				echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( 'DeepSeek: ' . $err ) . '</p></div>';
+				echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( 'Gemini: ' . $err ) . '</p></div>';
 			}
 		}
 	}
@@ -233,8 +231,8 @@ $php_upload_max_human = size_format( $php_upload_max_bytes );
 $php_post_max_human   = size_format( $php_post_max_bytes );
 $owner_safe_human     = size_format( $owner_safe_total );
 
-$ds_key_locked = af_settings_is_locked( 'AF_DEEPSEEK_KEY' );
-$has_ds_key    = class_exists( 'Arriendo_Facil_AI_Doc_Analyzer' ) && Arriendo_Facil_AI_Doc_Analyzer::has_api_key();
+$gemini_key_locked = af_settings_is_locked( 'AF_GEMINI_KEY' );
+$has_gemini_key    = class_exists( 'Arriendo_Facil_AI_Doc_Analyzer' ) && Arriendo_Facil_AI_Doc_Analyzer::has_api_key();
 
 
 $ai_url_locked            = af_settings_is_locked( 'AF_AI_API_URL' );
@@ -280,10 +278,10 @@ $any_storage_field_locked = $provider_locked || $access_key_locked || $secret_ke
 		$r2_status_text = __( 'Credenciales sin verificar', 'arriendo-facil' );
 	}
 
-	$ds_status_var  = $has_ds_key ? 'success' : 'danger';
-	$ds_status_text = $has_ds_key
-		? ( $ds_key_locked ? __( 'API key definida en wp-config', 'arriendo-facil' ) : __( 'API key configurada', 'arriendo-facil' ) )
-		: __( 'Falta API key de DeepSeek', 'arriendo-facil' );
+	$gemini_status_var  = $has_gemini_key ? 'success' : 'danger';
+	$gemini_status_text = $has_gemini_key
+		? ( $gemini_key_locked ? __( 'API key definida en wp-config', 'arriendo-facil' ) : __( 'API key configurada', 'arriendo-facil' ) )
+		: __( 'Falta API key de Gemini', 'arriendo-facil' );
 
 	$docx_status_var  = $pandoc_available ? 'success' : 'warning';
 	$docx_status_text = $pandoc_available
@@ -306,16 +304,16 @@ $any_storage_field_locked = $provider_locked || $access_key_locked || $secret_ke
 			</span>
 		</article>
 
-		<article class="af-service-card af-service-card--<?php echo esc_attr( $ds_status_var ); ?>" role="listitem">
+		<article class="af-service-card af-service-card--<?php echo esc_attr( $gemini_status_var ); ?>" role="listitem">
 			<div class="af-service-card__icon" aria-hidden="true">
-				<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M9.5 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 3l-6 6m0 0v-4m0 4h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+				<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3C7 3 3 7 3 12s4 9 9 9 9-4 9-9-4-9-9-9z" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
 			</div>
 			<div class="af-service-card__body">
-				<div class="af-service-card__label"><?php esc_html_e( 'DeepSeek AI', 'arriendo-facil' ); ?></div>
-				<div class="af-service-card__status"><?php echo esc_html( $ds_status_text ); ?></div>
+				<div class="af-service-card__label"><?php esc_html_e( 'Google Gemini', 'arriendo-facil' ); ?></div>
+				<div class="af-service-card__status"><?php echo esc_html( $gemini_status_text ); ?></div>
 			</div>
-			<span class="af-pill af-pill--<?php echo esc_attr( $ds_status_var ); ?> af-service-card__pill">
-				<?php echo esc_html( $has_ds_key ? __( 'Activo', 'arriendo-facil' ) : __( 'Pendiente', 'arriendo-facil' ) ); ?>
+			<span class="af-pill af-pill--<?php echo esc_attr( $gemini_status_var ); ?> af-service-card__pill">
+				<?php echo esc_html( $has_gemini_key ? __( 'Activo', 'arriendo-facil' ) : __( 'Pendiente', 'arriendo-facil' ) ); ?>
 			</span>
 		</article>
 
@@ -428,31 +426,31 @@ $any_storage_field_locked = $provider_locked || $access_key_locked || $secret_ke
 		<section class="af-section">
 			<header class="af-section__header">
 				<div>
-					<h2 class="af-section__title"><?php esc_html_e( 'DeepSeek AI', 'arriendo-facil' ); ?></h2>
-					<p class="af-section__subtitle"><?php esc_html_e( 'Credenciales de DeepSeek para el análisis automático de documentos de inquilinos.', 'arriendo-facil' ); ?></p>
+					<h2 class="af-section__title"><?php esc_html_e( 'Google Gemini', 'arriendo-facil' ); ?></h2>
+					<p class="af-section__subtitle"><?php esc_html_e( 'Credenciales de Gemini para el análisis automático de documentos de inquilinos. Gratis hasta 1.500 análisis por día.', 'arriendo-facil' ); ?></p>
 				</div>
 			</header>
 
 		<p class="description">
-			<?php esc_html_e( 'La clave nunca se muestra en pantalla una vez guardada. Para máxima seguridad, defínela en wp-config.php como constante AF_DEEPSEEK_KEY en lugar de guardarla en la base de datos.', 'arriendo-facil' ); ?>
+			<?php esc_html_e( 'La clave nunca se muestra en pantalla una vez guardada. Para máxima seguridad, defínela en wp-config.php como constante AF_GEMINI_KEY.', 'arriendo-facil' ); ?>
 		</p>
 
 		<table class="form-table">
 			<tr>
 				<th scope="row">
-					<label for="af_deepseek_api_key"><?php esc_html_e( 'DeepSeek API Key', 'arriendo-facil' ); ?></label>
+					<label for="af_gemini_api_key"><?php esc_html_e( 'Google Gemini API Key', 'arriendo-facil' ); ?></label>
 				</th>
 				<td>
-					<input type="password" id="af_deepseek_api_key" name="af_deepseek_api_key"
+					<input type="password" id="af_gemini_api_key" name="af_gemini_api_key"
 						value=""
-						class="regular-text" autocomplete="new-password" <?php disabled( $ds_key_locked ); ?> />
+						class="regular-text" autocomplete="new-password" <?php disabled( $gemini_key_locked ); ?> />
 					<p class="description">
-						<?php if ( $has_ds_key && ! $ds_key_locked ) : ?>
+						<?php if ( $has_gemini_key && ! $gemini_key_locked ) : ?>
 							<?php esc_html_e( 'Hay una clave configurada. Deja el campo vacío para conservarla.', 'arriendo-facil' ); ?>
-						<?php elseif ( $ds_key_locked ) : ?>
-							<?php esc_html_e( 'Definida en wp-config.php como AF_DEEPSEEK_KEY. No se puede editar aquí.', 'arriendo-facil' ); ?>
+						<?php elseif ( $gemini_key_locked ) : ?>
+							<?php esc_html_e( 'Definida en wp-config.php como AF_GEMINI_KEY. No se puede editar aquí.', 'arriendo-facil' ); ?>
 						<?php else : ?>
-							<?php esc_html_e( 'Obtén tu clave en platform.deepseek.com. Se usa para verificar documentos de inquilinos.', 'arriendo-facil' ); ?>
+							<?php esc_html_e( 'Obtén tu clave gratis en aistudio.google.com → Get API key. Se usa para verificar documentos de inquilinos.', 'arriendo-facil' ); ?>
 						<?php endif; ?>
 					</p>
 				</td>
@@ -460,13 +458,13 @@ $any_storage_field_locked = $provider_locked || $access_key_locked || $secret_ke
 		</table>
 
 		<p class="submit">
-			<input type="submit" name="af_save_deepseek_settings" class="button button-primary"
-				value="<?php esc_attr_e( 'Guardar DeepSeek', 'arriendo-facil' ); ?>" />
-			<input type="submit" name="af_test_deepseek_connection" class="button button-secondary"
-				value="<?php esc_attr_e( 'Test conexión DeepSeek', 'arriendo-facil' ); ?>" />
+			<input type="submit" name="af_save_gemini_settings" class="button button-primary"
+				value="<?php esc_attr_e( 'Guardar Gemini', 'arriendo-facil' ); ?>" />
+			<input type="submit" name="af_test_gemini_connection" class="button button-secondary"
+				value="<?php esc_attr_e( 'Test conexión Gemini', 'arriendo-facil' ); ?>" />
 		</p>
 		<p class="description">
-			<?php esc_html_e( 'Esta prueba envía una petición mínima a DeepSeek para verificar que la clave funciona. No consume créditos significativos.', 'arriendo-facil' ); ?>
+			<?php esc_html_e( 'Esta prueba envía una petición mínima a Gemini para verificar que la clave funciona. No consume créditos.', 'arriendo-facil' ); ?>
 		</p>
 		</section>
 

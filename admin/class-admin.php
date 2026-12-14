@@ -2773,7 +2773,7 @@ array(
 
 		$method = defined( 'AF_CONTRACT_PROCESSING_METHOD' )
 			? AF_CONTRACT_PROCESSING_METHOD
-			: (string) get_option( 'af_contract_processing_method', 'markdown' );
+			: (string) get_option( 'af_contract_processing_method', 'direct_xml' );
 
 		if ( 'markdown' !== $method ) {
 			return;

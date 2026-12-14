@@ -200,7 +200,7 @@ $api_url = af_settings_get_value( 'AF_AI_API_URL', 'af_ai_api_url', '' );
 $api_key = af_settings_get_value( 'AF_AI_API_KEY', 'af_ai_api_key', '' );
 $has_api_key = '' !== trim( $api_key );
 
-$contract_method        = af_settings_get_value( 'AF_CONTRACT_PROCESSING_METHOD', 'af_contract_processing_method', 'markdown' );
+$contract_method        = af_settings_get_value( 'AF_CONTRACT_PROCESSING_METHOD', 'af_contract_processing_method', 'direct_xml' );
 $contract_method_locked = af_settings_is_locked( 'AF_CONTRACT_PROCESSING_METHOD' );
 $pandoc_available       = class_exists( 'Arriendo_Facil_DOCX_Template_Processor' ) && Arriendo_Facil_DOCX_Template_Processor::is_pandoc_available();
 
@@ -390,8 +390,8 @@ $any_storage_field_locked = $provider_locked || $access_key_locked || $secret_ke
 				</th>
 				<td>
 					<select id="af_contract_processing_method" name="af_contract_processing_method" <?php disabled( $contract_method_locked ); ?>>
-						<option value="markdown" <?php selected( $contract_method, 'markdown' ); ?>><?php esc_html_e( 'Markdown (via Pandoc) — recommended', 'arriendo-facil' ); ?></option>
-						<option value="direct_xml" <?php selected( $contract_method, 'direct_xml' ); ?>><?php esc_html_e( 'Direct XML (legacy)', 'arriendo-facil' ); ?></option>
+						<option value="direct_xml" <?php selected( $contract_method, 'direct_xml' ); ?>><?php esc_html_e( 'Direct XML — recomendado (funciona en cualquier hosting)', 'arriendo-facil' ); ?></option>
+						<option value="markdown" <?php selected( $contract_method, 'markdown' ); ?>><?php esc_html_e( 'Markdown (vía Pandoc) — requiere pandoc instalado en el servidor', 'arriendo-facil' ); ?></option>
 					</select>
 					<?php if ( ! $pandoc_available && 'markdown' === $contract_method ) : ?>
 						<p class="description" style="color: #d9534f;">

@@ -197,7 +197,7 @@ if ( $is_owner ) {
 	}
 	$guests = $wpdb->get_results(
 		$wpdb->prepare(
-			"SELECT * FROM {$wpdb->prefix}af_guests WHERE deleted_at IS NULL AND ( {$guest_scope_sql}created_by = %d ) ORDER BY created_at ASC LIMIT 100", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- ids casteados a int.
+			"SELECT * FROM {$wpdb->prefix}af_guests WHERE deleted_at IS NULL AND ( {$guest_scope_sql}created_by = %d ) ORDER BY created_at DESC LIMIT 100", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- ids casteados a int.
 			get_current_user_id()
 		)
 	);
@@ -218,7 +218,7 @@ if ( $is_owner ) {
 } else {
 	Arriendo_Facil_Guest::ensure_guest_extra_columns();
 	$guests = $wpdb->get_results(
-		"SELECT * FROM {$wpdb->prefix}af_guests WHERE deleted_at IS NULL ORDER BY created_at ASC LIMIT 100"
+		"SELECT * FROM {$wpdb->prefix}af_guests WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 100"
 	);
 	$visit_requests = $wpdb->get_results(
 		"SELECT q.id, q.accommodation_id, q.name, q.email, q.phone, q.message, q.status, q.created_at,

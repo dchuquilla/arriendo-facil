@@ -684,7 +684,7 @@ class Arriendo_Facil_Lease {
 		global $wpdb;
 		$leases = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT * FROM {$wpdb->prefix}af_leases WHERE accommodation_id = %d ORDER BY start_date DESC",
+				"SELECT * FROM {$wpdb->prefix}af_leases WHERE accommodation_id = %d ORDER BY created_at DESC, id DESC",
 				$accommodation_id
 			)
 		);
@@ -1841,7 +1841,7 @@ class Arriendo_Facil_Lease {
 		global $wpdb;
 		return $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT * FROM {$wpdb->prefix}af_leases WHERE accommodation_id = %d AND deleted_at IS NULL ORDER BY start_date DESC",
+				"SELECT * FROM {$wpdb->prefix}af_leases WHERE accommodation_id = %d AND deleted_at IS NULL ORDER BY created_at DESC, id DESC",
 				$accommodation_id
 			)
 		);

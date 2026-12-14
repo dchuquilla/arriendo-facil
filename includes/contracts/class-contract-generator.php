@@ -473,10 +473,11 @@ class Arriendo_Facil_Contract_Generator {
 			}
 		}
 
-		// Check configured processing method (markdown is primary, direct_xml is fallback).
+		// direct_xml is the default: it works on any hosting without extra deps.
+		// markdown requires pandoc on the server and must be opted-in explicitly.
 		$processing_method = defined( 'AF_CONTRACT_PROCESSING_METHOD' )
 			? AF_CONTRACT_PROCESSING_METHOD
-			: (string) get_option( 'af_contract_processing_method', 'markdown' );
+			: (string) get_option( 'af_contract_processing_method', 'direct_xml' );
 
 		// MARKDOWN PATH: try pandoc-based flow first.
 		if ( ! $phpword_success

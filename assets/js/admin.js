@@ -1327,8 +1327,17 @@
 				$submit.prop( 'disabled', false );
 				notify( response && response.data && response.data.message ? response.data.message : 'No se pudo crear el huesped.' );
 			} )
-			.fail( function () {
+			.fail( function ( jqXHR ) {
 				$submit.prop( 'disabled', false );
+				// Log the raw HTTP status and first 300 chars of the response so the
+				// developer can tell whether the server returned a 403 (nonce/post_max_size),
+				// a 500 (PHP fatal), or something else without touching server logs.
+				if ( window.console && console.error ) {
+					console.error(
+						'[AF] af_create_guest falló — HTTP ' + ( jqXHR.status || 0 ) +
+						' — ' + ( jqXHR.responseText || '' ).substring( 0, 300 )
+					);
+				}
 				notify( 'La solicitud fallo.' );
 			} );
 	} );

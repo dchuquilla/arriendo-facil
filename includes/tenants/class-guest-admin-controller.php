@@ -30,6 +30,21 @@ class Arriendo_Facil_Guest_Admin_Controller {
 	 * Creates a new guest record via AJAX.
 	 */
 	public function ajax_create_guest() {
+		// When the uploaded PDF exceeds post_max_size PHP silently discards $_POST
+		// and $_FILES before WordPress runs. The nonce check would then die with
+		// a non-JSON "-1 / 403" response, surfacing as a generic transport failure
+		// on the client. Detect this early and return a readable JSON error instead.
+		if (
+			isset( $_SERVER['REQUEST_METHOD'] ) &&
+			'POST' === strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) &&
+			empty( $_POST )
+		) {
+			wp_send_json_error(
+				array( 'message' => __( 'El archivo enviado supera el límite del servidor. Reduce el tamaño del PDF o contacta al administrador (post_max_size).', 'arriendo-facil' ) ),
+				413
+			);
+		}
+
 		check_ajax_referer( 'af_guest_nonce', 'nonce' );
 
 		if ( ! current_user_can( Arriendo_Facil_Tenancy::CAP ) ) {

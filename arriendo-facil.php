@@ -131,47 +131,85 @@ register_activation_hook( __FILE__, array( 'Arriendo_Facil_Activator', 'activate
 register_deactivation_hook( __FILE__, array( 'Arriendo_Facil_Activator', 'deactivate' ) );
 
 /**
- * Applies runtime PHP limits used by owner PDF uploads.
+ * Applies runtime PHP limits used by owner PDF uploads and warns when
+ * upload-related directives are below the minimum required by the plugin.
  *
- * Emits an admin notice when a directive cannot be raised so that hosting
- * misconfigurations surface instead of silently being swallowed.
+ * upload_max_filesize and post_max_size are PHP_INI_PERDIR: ini_set() cannot
+ * change them at runtime on any host. They must be set via php.ini, .htaccess
+ * (Apache) or user.ini (Nginx / PHP-FPM). We only attempt ini_set() for the
+ * two directives that are PHP_INI_ALL (memory_limit, max_execution_time) and
+ * warn separately when the PERDIR ones are below the plugin minimum.
  */
 function arriendo_facil_apply_runtime_upload_limits() {
-	if ( ! function_exists( 'ini_set' ) ) {
-		return;
+	// PHP_INI_ALL directives: ini_set() works at runtime on most hosts.
+	if ( function_exists( 'ini_set' ) ) {
+		$runtime_failed = array();
+
+		if ( false === ini_set( 'memory_limit', '256M' ) ) { // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
+			$runtime_failed[] = 'memory_limit';
+		}
+		if ( false === ini_set( 'max_execution_time', '120' ) ) { // phpcs:ignore WordPress.PHP.IniSet.Risky
+			$runtime_failed[] = 'max_execution_time';
+		}
+
+		if ( ! empty( $runtime_failed ) && is_admin() ) {
+			add_action(
+				'admin_notices',
+				static function () use ( $runtime_failed ) {
+					if ( ! current_user_can( 'manage_options' ) ) {
+						return;
+					}
+					echo '<div class="notice notice-warning is-dismissible"><p>' .
+						esc_html(
+							sprintf(
+								/* translators: %s: comma-separated list of PHP directives */
+								__( 'Arriendo Fácil: no se pudo elevar la configuración PHP para: %s. Verifica la configuración del hosting (php.ini o .htaccess).', 'arriendo-facil' ),
+								implode( ', ', $runtime_failed )
+							)
+						) .
+						'</p></div>';
+				}
+			);
+		}
 	}
 
-	$failed = array();
+	// PHP_INI_PERDIR directives (upload_max_filesize, post_max_size): ini_set()
+	// never works for these — they require php.ini / .htaccess / user.ini.
+	// Warn only when the current value is below the plugin minimum so the notice
+	// is actionable (the admin must fix the hosting config) instead of permanent.
+	$min_upload_bytes = 10 * 1024 * 1024; // 10 MB: plugin hard cap per document.
+	$min_post_bytes   = 36 * 1024 * 1024; // 36 MB: room for form fields + 3 PDFs.
 
-	if ( false === ini_set( 'upload_max_filesize', '12M' ) ) {
-		$failed[] = 'upload_max_filesize';
+	$upload_bytes = wp_convert_hr_to_bytes( (string) ini_get( 'upload_max_filesize' ) );
+	$post_bytes   = wp_convert_hr_to_bytes( (string) ini_get( 'post_max_size' ) );
+
+	$low = array();
+	if ( $upload_bytes > 0 && $upload_bytes < $min_upload_bytes ) {
+		/* translators: 1: current value (e.g. "2M"), 2: required value (e.g. "10M") */
+		$low[] = sprintf( __( 'upload_max_filesize está en %1$s (mínimo %2$s)', 'arriendo-facil' ), ini_get( 'upload_max_filesize' ), '10M' );
 	}
-	if ( false === ini_set( 'post_max_size', '36M' ) ) {
-		$failed[] = 'post_max_size';
-	}
-	if ( false === ini_set( 'memory_limit', '256M' ) ) {
-		$failed[] = 'memory_limit';
-	}
-	if ( false === ini_set( 'max_execution_time', '120' ) ) {
-		$failed[] = 'max_execution_time';
+	if ( $post_bytes > 0 && $post_bytes < $min_post_bytes ) {
+		/* translators: 1: current value (e.g. "8M"), 2: required value (e.g. "36M") */
+		$low[] = sprintf( __( 'post_max_size está en %1$s (mínimo %2$s)', 'arriendo-facil' ), ini_get( 'post_max_size' ), '36M' );
 	}
 
-	if ( ! empty( $failed ) && is_admin() ) {
+	if ( ! empty( $low ) && is_admin() ) {
 		add_action(
 			'admin_notices',
-			static function () use ( $failed ) {
+			static function () use ( $low ) {
 				if ( ! current_user_can( 'manage_options' ) ) {
 					return;
 				}
-				echo '<div class="notice notice-warning is-dismissible"><p>' .
-					esc_html(
-						sprintf(
-							/* translators: %s: comma-separated list of PHP directives that could not be changed */
-							__( 'Arriendo Fácil: no se pudo elevar la configuración PHP para: %s. Verifica la configuración del hosting (php.ini o .htaccess).', 'arriendo-facil' ),
-							implode( ', ', $failed )
-						)
+				$lines = implode( ' · ', $low );
+				// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- all parts are escaped below.
+				echo '<div class="notice notice-error is-dismissible"><p>' .
+					'<strong>' . esc_html__( 'Arriendo Fácil — límite de subida insuficiente', 'arriendo-facil' ) . '</strong><br>' .
+					esc_html( $lines ) . '<br>' .
+					wp_kses_post(
+						__( 'Estas directivas no se pueden cambiar desde PHP; deben fijarse en <code>php.ini</code>, <code>.htaccess</code> (Apache) o <code>user.ini</code> (Nginx/PHP-FPM). Con los valores actuales los inquilinos no podrán subir documentos PDF.', 'arriendo-facil' )
 					) .
 					'</p></div>';
+				// phpcs:enable
 			}
 		);
 	}

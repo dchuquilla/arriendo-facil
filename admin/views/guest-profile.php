@@ -293,7 +293,19 @@ document.addEventListener('DOMContentLoaded', function () {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
 			body: body
-		}).then(function (r) { return r.json(); });
+		}).then(function (r) {
+			// Capturar el texto antes de parsear para poder mostrarlo si no es JSON.
+			return r.text().then(function (text) {
+				try {
+					return JSON.parse(text);
+				} catch (e) {
+					if (window.console && console.error) {
+						console.error('[AF] Respuesta no-JSON — HTTP ' + r.status + ' — ' + text.substring(0, 300));
+					}
+					throw new Error('HTTP ' + r.status + ': ' + text.replace(/<[^>]+>/g, '').substring(0, 150));
+				}
+			});
+		});
 	}
 
 	if (form) {
@@ -320,7 +332,16 @@ document.addEventListener('DOMContentLoaded', function () {
 			data.append('guest_id', guestId);
 
 			fetch(ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
-				.then(function (r) { return r.json(); })
+				.then(function (r) {
+					return r.text().then(function (text) {
+						try { return JSON.parse(text); } catch (e) {
+							if (window.console && console.error) {
+								console.error('[AF] Documentos — Respuesta no-JSON HTTP ' + r.status + ': ' + text.substring(0, 300));
+							}
+							throw new Error('HTTP ' + r.status + ': ' + text.replace(/<[^>]+>/g, '').substring(0, 150));
+						}
+					});
+				})
 				.then(function (json) {
 					btn.disabled = false;
 					if (!json || !json.success) {
@@ -330,9 +351,10 @@ document.addEventListener('DOMContentLoaded', function () {
 					setStatus(json.data.message, 'success');
 					setTimeout(function () { window.location.reload(); }, 900);
 				})
-				.catch(function () {
+				.catch(function (err) {
 					btn.disabled = false;
-					setStatus(<?php echo wp_json_encode( __( 'La solicitud falló.', 'arriendo-facil' ) ); ?>, 'error');
+					const detail = err && err.message ? ' (' + err.message + ')' : '';
+					setStatus(<?php echo wp_json_encode( __( 'La solicitud falló.', 'arriendo-facil' ) ); ?> + detail, 'error');
 				});
 		});
 	}
@@ -380,9 +402,10 @@ document.addEventListener('DOMContentLoaded', function () {
 				if (json.data.identity_changed) {
 					setTimeout(function () { window.location.reload(); }, 800);
 				}
-			}).catch(function () {
+			}).catch(function (err) {
 				btn.disabled = false;
-				setStatusTo(editStatus, <?php echo wp_json_encode( __( 'La solicitud falló.', 'arriendo-facil' ) ); ?>, 'error');
+				const detail = err && err.message ? ' (' + err.message + ')' : '';
+				setStatusTo(editStatus, <?php echo wp_json_encode( __( 'La solicitud falló.', 'arriendo-facil' ) ); ?> + detail, 'error');
 			});
 		});
 	}

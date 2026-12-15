@@ -194,49 +194,62 @@ Gestor Empresarial  (Plan Empresarial — único pago, miembros ilimitados)
 
 ## Flujo de pago (sin pasarela automática)
 
-El sistema **no integra pasarela de pago automática** por el momento. El flujo de cobro es manual asistido por WhatsApp:
+El sistema **no integra pasarela de pago automática** por el momento. El flujo de cobro es manual asistido por WhatsApp. El QR de pago es **estático** — el mismo para todos los usuarios, montos y ciclos. El comprobante siempre se envía al **número de WhatsApp configurado globalmente** en el sistema (el mismo para todos los planes).
 
 **Al vencer el plan Free (o al querer contratar Profesional):**
 1. El sistema muestra una alerta en el panel + notificación al gestor.
-2. Se muestra un **QR de pago** correspondiente al plan.
-3. El gestor realiza el pago y envía el comprobante por **WhatsApp** indicando: nombre, correo electrónico y el plan al que desea cambiar.
-4. El Super Admin recibe el comprobante, verifica y activa el plan manualmente.
+2. Se muestra el **QR de pago** con instrucciones claras.
+3. El gestor realiza el pago y envía el comprobante por WhatsApp indicando: nombre, correo electrónico y el plan al que desea cambiar.
+4. El Super Admin recibe el comprobante, verifica en su panel de seguimiento y activa el plan manualmente.
 
 **Para pagos mensuales recurrentes (Plan Profesional):**
 1. El sistema genera una alerta próxima al vencimiento del ciclo mensual.
-2. Se muestra el **QR de pago del mes** correspondiente.
-3. El gestor paga y envía el comprobante por **WhatsApp** indicando que es el pago mensual.
+2. Se muestra el **QR de pago** con el mensaje prearmado para WhatsApp indicando que es el pago del mes correspondiente.
+3. El gestor paga y envía el comprobante.
 4. El Super Admin verifica y registra el pago, manteniendo el plan activo.
+
+**Panel de seguimiento del Super Admin:**
+El Super Admin dispone de un panel centralizado donde puede ver:
+- Comprobantes recibidos por gestor y organización
+- Pagos pendientes y planes próximos a vencer
+- Historial de activaciones y renovaciones por usuario
 
 ---
 
 ## Permisos de miembros
 
-Los miembros del equipo se crean con **acceso completo** a todas las funcionalidades de gestor. El Gestor Empresarial puede luego restringir permisos por miembro según su necesidad desde una pantalla dedicada.
+Los miembros del equipo se crean con **acceso completo** a todas las funcionalidades de gestor. El Gestor Empresarial puede luego restringir permisos por miembro según la tarea que le asignó, desde una pantalla dedicada.
 
-**Permisos configurables por miembro** _(diseño pendiente de definir en detalle)_:
-- Acceso a módulo de pagos
-- Acceso a módulo de contratos
-- Acceso a módulo de facturación
-- Solo lectura vs edición
+**Módulos configurables por miembro** (activar / desactivar por módulo completo):
+- Facturación
+- Mantenimiento
+- Pagos
 
-La pantalla de gestión de permisos debe ser un **modal moderno** con animaciones fluidas (GSAP) que permita activar/desactivar permisos de forma clara y visual.
+> **Decisión de diseño — permisos por módulo completo:** se eligió activar/desactivar el módulo entero en lugar de niveles granulares (solo lectura, edición, aprobación) porque el Gestor asigna tareas específicas a cada miembro y no monitorea cada acción constantemente. Un toggle por módulo es más claro para el admin y más fácil de gestionar. Si el miembro tiene el módulo activado, opera con libertad; si no, no tiene acceso.
+
+**Comportamiento al cambiar permisos:**
+- El cambio aplica **de inmediato** sin requerir confirmación del miembro.
+- El Gestor Empresarial recibe un **toast** de confirmación (notificación emergente con animación GSAP que desaparece automáticamente).
+- Las alertas de éxito y error siempre se notifican como toasts — no como modales bloqueantes.
+
+**Pantalla de gestión de permisos:**
+Modal moderno con animaciones GSAP — entradas suaves, toggles con feedback visual inmediato y toast de confirmación al guardar.
 
 ---
 
 ## Notificaciones del Gestor Empresarial
 
-El Gestor Empresarial **no recibe notificaciones de cada acción** de sus miembros. Solo se notifican eventos relevantes:
+El Gestor Empresarial **no recibe notificaciones de cada acción** de sus miembros — el criterio es notificar lo que importa, no crear ruido. Las acciones del día a día quedan visibles en el dashboard consolidado.
 
 **Notificaciones de éxito:**
 - Contrato o arriendo concretado por un miembro
 - Pago registrado exitosamente
 
-**Notificaciones urgentes/importantes:**
+**Notificaciones urgentes:**
 - Queja o incidencia reportada por un inquilino
-- Acción que requiere aprobación o revisión del administrador
+- Acción que requiere atención del administrador
 
-El criterio es: **notificar lo que importa, no crear ruido**. Las acciones del día a día de cada miembro quedan visibles en el dashboard consolidado pero no generan alertas activas.
+Todas las notificaciones in-app se muestran como **toasts** con animación GSAP — emergen, se muestran el tiempo necesario y desaparecen automáticamente.
 
 ---
 
@@ -263,6 +276,7 @@ af_organization_members
 - Propiedades e inquilinos tienen un campo **`organization_id` explícito** (no inferido por `user_id`), para que las consultas sean directas y eficientes.
 - El aislamiento de data entre organizaciones se garantiza filtrando por `organization_id` en **todas** las consultas relevantes del sistema.
 - Un miembro **solo puede pertenecer a una organización** a la vez — la tabla `af_organization_members` tiene una restricción única por `user_id`.
+- Al remover un miembro, sus propiedades e inquilinos pasan a estado **`sin_asignar`** dentro de la organización. El Gestor Empresarial puede reasignarlos a otro miembro o tomarlos él mismo manualmente.
 
 ---
 
@@ -307,37 +321,50 @@ af_organization_members
 
 ---
 
+## Estándares de calidad transversales
+
+Estos requerimientos aplican a **todos los sprints** — no son un sprint final, son el criterio mínimo de cada entrega. Ninguna funcionalidad se considera terminada si no los cumple.
+
+### Responsividad
+- Todas las pantallas nuevas deben funcionar correctamente en móvil, tablet y escritorio.
+- Ninguna pantalla debe tener scroll horizontal.
+- Los modales (como el de permisos) deben adaptarse al tamaño de pantalla — en móvil ocupan pantalla completa o casi completa.
+- Los dashboards deben reorganizar sus columnas en pantallas pequeñas sin perder legibilidad.
+
+### Rendimiento
+- Las páginas del panel no deben realizar consultas innecesarias — especialmente el dashboard consolidado del Gestor Empresarial, que agrega data de múltiples miembros.
+- Las consultas que cruzan `organization_id` deben tener índices en BD para evitar full table scans.
+- Los endpoints AJAX deben responder en tiempos razonables incluso con organizaciones grandes (muchos miembros y propiedades).
+- Las animaciones GSAP deben respetar `prefers-reduced-motion` — si el usuario tiene esa preferencia del sistema, las animaciones se omiten o reducen.
+
+### Experiencia de usuario
+- Toda acción que tome tiempo (guardar, enviar invitación, cambiar permisos) debe mostrar un estado de carga visible.
+- Los toasts de éxito/error aparecen siempre — el usuario nunca queda sin feedback de lo que hizo.
+- Los formularios mantienen los datos ingresados si ocurre un error — no se borra todo al fallar.
+- Los mensajes de error son claros y en español, nunca mensajes técnicos crudos.
+
+### Accesibilidad básica
+- Todos los modales y toasts son accesibles por teclado.
+- Los toggles de permisos tienen etiquetas legibles para lectores de pantalla.
+- El contraste de colores cumple WCAG AA mínimo.
+
+---
+
 ## Pendiente por definir
 
-### Miembros — datos al ser removido
-- [ ] ¿Qué ocurre con los datos del miembro al ser removido? ¿Se reasignan automáticamente al Gestor Empresarial o quedan en un estado "sin asignar" hasta que el admin los tome?
-Se quede en estado sin asignar hasta que el Gestor Empresarial lo reasigne manualmente o el decida tomarlo el mismo. 
+### Dashboard del Gestor Empresarial — detalle de métricas
+- [ ] ¿Qué campos específicos muestra la vista de "actividad por miembro"? (ej. última acción, propiedades activas, pagos registrados este mes, contratos activos)
+- [ ] ¿El Gestor Empresarial puede ver el detalle completo de una propiedad de un miembro directamente desde el dashboard, o solo los totales?
 
-### Invitación de miembros — casos borde
-- [ ] ¿Cuánto tiempo dura el token de invitación antes de expirar? (referencia: el token de verificación de email dura 24h)
-Siento que puede ser unos 3 dias antes de expirar. pero su ya se ocupo ya no debe ser reutilizado.
-- [ ] ¿Qué mensaje o pantalla ve el invitado si intenta usar un token ya vencido?
-El invitado verá un mensaje indicando que el token ha expirado y deberá solicitar una nueva invitación.
+### Propiedades "sin asignar" — vista en el dashboard
+- [ ] Cuando se remueve un miembro y sus propiedades quedan en estado `sin_asignar`, ¿cómo las ve el Gestor Empresarial? ¿Aparecen en una sección separada del dashboard o mezcladas con las suyas?
 
-### Permisos granulares — detalle de módulos
-- [ ] ¿Qué módulos exactos son configurables por el Gestor Empresarial? (pagos, contratos, facturación, catálogo, mantenimiento, inquilinos, reportes)
-Seria el tema de facturacion, mantenimiento y pagos.
-- [ ] ¿Los permisos son por módulo completo o hay niveles dentro de cada módulo (solo lectura vs. edición vs. aprobación)?
-MMmm no se aqui si ayudame a cual es mejor porque el administrador va a designar las tareas que que se trabaje y no va a estar al pendiente de eso constantemente.
+### Panel de seguimiento de pagos del Super Admin
+- [ ] ¿Qué campos muestra cada registro de pago? (ej. gestor, plan, fecha de comprobante recibido, estado, fecha de vencimiento próximo)
+- [ ] ¿El Super Admin puede filtrar por estado (pagado, pendiente, próximo a vencer) o por plan?
 
-### Dashboard — métricas por rol
-- [ ] ¿Qué métricas específicas ve el **Miembro** en su dashboard? (propiedades propias, pagos pendientes de sus inquilinos, contratos por vencer de sus propiedades)
-debe ver lo mismo como si fuera un gestor de propiedades individual esto visualmente ocupa un dashboard similar pero filtrado por sus propias propiedades y no tendrá acceso a la información consolidada de toda la organización.
-- [ ] ¿Qué métricas específicas ve el **Gestor Empresarial** en su dashboard consolidado? (totales de toda la org, actividad por miembro, vacancia global, alertas de cobro)
-
-### Pago con QR
-- [ ] ¿El QR de pago es estático (siempre el mismo) o dinámico por usuario/monto/ciclo?
-- [ ] ¿A qué número de WhatsApp se envía el comprobante? ¿El mismo configurado para el plan Empresarial o uno distinto?
-- [ ] ¿El Super Admin tiene un panel o vista para hacer seguimiento de los comprobantes recibidos y pagos pendientes de cada gestor?
-
-### Diseño — pantalla de permisos de miembro
-- [ ] Definir qué elementos del modal de permisos se animan con GSAP (entradas, toggles, confirmaciones)
-- [ ] ¿El cambio de permisos aplica de inmediato o requiere confirmación del miembro?
+### QR de pago — generación
+- [ ] ¿El QR es una imagen estática subida al sistema o se genera desde código (ej. con una librería PHP a partir del número de cuenta o CBU)?
 
 ---
 
@@ -349,13 +376,15 @@ debe ver lo mismo como si fuera un gestor de propiedades individual esto visualm
 
 ### Sprint 0 — Definición y diseño _(pre-desarrollo)_
 
-**Objetivo:** cerrar los pendientes de diseño y arquitectura antes de escribir código.
+**Objetivo:** cerrar los últimos pendientes de diseño antes de escribir código.
 
 **Tareas:**
-- [ ] Resolver los ítems de _Pendiente por definir_ (métricas de dashboard, módulos de permisos, QR de pago)
-- [ ] Esquema final de BD: `af_organizations`, `af_organization_members`, campos `organization_id`
+- [ ] Resolver los ítems de _Pendiente por definir_ (detalle de métricas del dashboard, campos del panel de pagos del Super Admin, generación del QR)
+- [ ] Esquema final de BD: `af_organizations`, `af_organization_members`, campos `organization_id`, estado `sin_asignar`, índices para consultas por `organization_id`
 - [ ] Definir roles WordPress nuevos: `af_org_admin`, `af_org_member` y sus capacidades
-- [ ] Wireframes: configuración de organización, gestión de miembros, modal de permisos, dashboard por rol, pantalla de invitación, pantalla de pago con QR
+- [ ] Wireframes: configuración de organización, gestión de miembros, modal de permisos con toggles, dashboard por rol (miembro vs gestor), pantalla de invitación, pantalla de pago con QR, panel de seguimiento de pagos del Super Admin
+- [ ] Definir breakpoints y comportamiento responsivo de cada pantalla nueva antes de implementar
+- [ ] Validar que las animaciones GSAP planificadas respetan `prefers-reduced-motion`
 
 ---
 
@@ -384,21 +413,22 @@ debe ver lo mismo como si fuera un gestor de propiedades individual esto visualm
 
 ### Sprint 2 — Flujo de pago con QR y WhatsApp
 
-**Objetivo:** implementar el flujo de cobro manual asistido por WhatsApp para el plan Profesional.
+**Objetivo:** implementar el flujo de cobro manual asistido por WhatsApp.
 
 **Funcionalidad:**
-- [ ] Pantalla de pago: alerta en el panel al acercarse/vencer el período Free
-- [ ] Generación y display del QR de pago correspondiente al plan
-- [ ] Mensaje predefinido para WhatsApp con nombre del usuario, correo y plan solicitado
+- [ ] Alerta en el panel al acercarse/vencer el período Free o el ciclo mensual Profesional
+- [ ] Display del **QR de pago estático** (misma imagen para todos los usuarios y planes)
+- [ ] Mensaje prearmado para WhatsApp al número configurado globalmente, incluyendo: nombre del usuario, correo y plan solicitado (o "pago mensual" según el caso)
 - [ ] Recordatorio mensual para gestores Profesionales próximos al vencimiento del ciclo
-- [ ] Vista en Super Admin para hacer seguimiento de pagos pendientes y comprobantes recibidos
+- [ ] **Panel del Super Admin:** listado de gestores con estado de pago, fecha de vencimiento, comprobantes recibidos, con filtros por estado (pagado, pendiente, próximo a vencer) y por plan
 
 **Diseño:**
-- [ ] Pantalla de pago clara, con el QR prominente y las instrucciones de WhatsApp en pasos simples
+- [ ] Pantalla de pago clara: QR prominente, instrucciones de WhatsApp en pasos numerados simples
 
 **Testing:**
 - [ ] Test: alerta aparece correctamente antes del vencimiento
 - [ ] Test: el link de WhatsApp incluye el mensaje correcto con los datos del usuario
+- [ ] Test: el panel del Super Admin refleja correctamente el estado de cada gestor
 
 ---
 
@@ -448,68 +478,79 @@ debe ver lo mismo como si fuera un gestor de propiedades individual esto visualm
 
 **Funcionalidad:**
 - [ ] Pantalla de configuración de la organización (nombre, datos de la empresa, logo)
-- [ ] Sistema de invitación por email: token con expiración, link de aceptación, posibilidad de reenvío
+- [ ] Sistema de invitación por email: token con expiración de **3 días**, un solo uso, link de aceptación, posibilidad de reenvío
 - [ ] Pantalla de aceptación de invitación — crea usuario nuevo en el sistema
-- [ ] Validación: si el correo ya tiene cuenta, mostrar mensaje indicando que debe usar un correo distinto
+- [ ] Pantalla de token vencido: mensaje claro indicando que debe solicitar una nueva invitación al Gestor Empresarial
+- [ ] Validación: si el correo ya tiene cuenta en el sistema, mostrar mensaje indicando que debe usar un correo distinto
 - [ ] Listado de miembros con estado (activo, pendiente de aceptar, inactivo)
 - [ ] Acciones: remover miembro, reenviar invitación, promover a co-administrador
-- [ ] Al remover un miembro: sus propiedades e inquilinos quedan en la organización
+- [ ] Al remover un miembro: sus propiedades e inquilinos pasan a estado `sin_asignar` dentro de la organización — el Gestor los ve y puede reasignarlos o tomarlos él mismo
 
 **Diseño:**
 - [ ] UI de gestión de equipo clara: listado, estado de invitación, acciones por miembro
 - [ ] Email de invitación con diseño coherente al sistema actual
 
 **Seguridad:**
-- [ ] Token de invitación: expiración, un solo uso, invalidación tras aceptar
+- [ ] Token de invitación: expiración a 3 días, un solo uso, invalidación inmediata tras aceptar
 - [ ] El link de invitación no revela información sensible
 
 **Testing:**
 - [ ] Test: flujo completo de invitación (envío → aceptación → acceso del miembro)
-- [ ] Test: token vencido no permite acceso
-- [ ] Test: correo ya registrado muestra el mensaje correcto
-- [ ] Test: miembro removido pierde acceso pero su data queda en la org
+- [ ] Test: token vencido no permite acceso y muestra el mensaje correcto
+- [ ] Test: token ya usado no puede reutilizarse
+- [ ] Test: correo ya registrado muestra el mensaje de usar otro correo
+- [ ] Test: miembro removido pierde acceso y sus propiedades quedan en estado `sin_asignar`
 
 ---
 
-### Sprint 6 — Permisos granulares por miembro
+### Sprint 6 — Permisos por módulo por miembro
 
-**Objetivo:** que el Gestor Empresarial pueda configurar qué puede hacer cada miembro dentro de la organización.
+**Objetivo:** que el Gestor Empresarial pueda activar o desactivar módulos por miembro según la tarea asignada.
 
 **Funcionalidad:**
 - [ ] Los miembros se crean con acceso completo por defecto
-- [ ] Modal de permisos por miembro: activar/desactivar módulos (pagos, contratos, facturación, catálogo, mantenimiento, inquilinos, reportes)
-- [ ] Los permisos aplican de inmediato al guardar
+- [ ] Modal de permisos por miembro: toggles para **facturación**, **mantenimiento** y **pagos**
+- [ ] El cambio aplica de inmediato — sin confirmación del miembro
+- [ ] El Gestor Empresarial recibe un toast de confirmación (animación GSAP, desaparece automáticamente)
 - [ ] El sistema valida los permisos en servidor en cada request — no solo en la UI
 
 **Diseño:**
-- [ ] Modal moderno con animaciones GSAP: entradas suaves, toggles con feedback visual, confirmación de guardado
-- [ ] Diseño claro para distinguir permisos activos vs desactivados por módulo
+- [ ] Modal moderno con animaciones GSAP: entrada suave, toggles con feedback visual inmediato
+- [ ] Toasts de éxito/error para todas las acciones del modal — nunca modales bloqueantes
 
 **Testing:**
-- [ ] Test: miembro con acceso a pagos desactivado no puede ver ni modificar pagos
-- [ ] Test: el bloqueo de permisos aplica también en endpoints AJAX
-- [ ] Test: el Gestor Empresarial puede cambiar permisos en cualquier momento
+- [ ] Test: miembro con facturación desactivada no puede acceder al módulo
+- [ ] Test: miembro con pagos desactivados no puede ver ni modificar pagos
+- [ ] Test: el bloqueo aplica en endpoints AJAX, no solo en la UI
+- [ ] Test: el Gestor Empresarial puede cambiar permisos en cualquier momento y aplica de inmediato
 
 ---
 
-### Sprint 7 — Dashboard consolidado del Gestor Empresarial
+### Sprint 7 — Dashboards por rol
 
-**Objetivo:** que el Gestor Empresarial y los miembros tengan dashboards adaptados a su rol.
+**Objetivo:** que el Gestor Empresarial y los miembros tengan dashboards adaptados a su rol específico.
 
-**Funcionalidad:**
-- [ ] **Dashboard del Miembro:** propiedades propias, pagos pendientes de sus inquilinos, contratos por vencer de sus propiedades
-- [ ] **Dashboard del Gestor Empresarial:** métricas consolidadas de toda la org, actividad por miembro, vacancia global, contratos por vencer (30/60/90 días), alertas de cobro
-- [ ] Filtros en el dashboard del Gestor Empresarial: ver toda la org o filtrar por miembro específico
-- [ ] Notificaciones al Gestor Empresarial solo para eventos relevantes: contrato concretado, pago registrado, quejas o incidencias urgentes — sin spam de notificaciones del día a día
+**Dashboard del Miembro:**
+- [ ] Visualmente igual al dashboard del Gestor Individual — mismos componentes, mismo diseño
+- [ ] Filtrado automáticamente por sus propias propiedades e inquilinos
+- [ ] Sin acceso a información consolidada de la organización
+
+**Dashboard del Gestor Empresarial:**
+- [ ] Métricas agregadas de toda la organización: totales financieros, vacancia global, contratos por vencer (30/60/90 días), alertas de cobro pendientes
+- [ ] Vista de actividad por miembro: propiedades activas, pagos registrados, contratos activos
+- [ ] Sección de propiedades `sin_asignar` (de miembros removidos) pendientes de reasignar
+- [ ] Filtros: ver toda la org o filtrar por miembro específico
+- [ ] Notificaciones como toasts (GSAP) solo para eventos relevantes: contrato concretado, pago registrado, quejas urgentes — sin spam del día a día
 
 **Diseño:**
 - [ ] Dashboard coherente con el diseño actual del sistema (`af-shell`, tokens, semáforo de cobros)
 - [ ] Legible con muchos miembros y propiedades
 
 **Testing:**
-- [ ] Test: las métricas del Gestor reflejan correctamente la data de todos los miembros
-- [ ] Test: un miembro no puede acceder al dashboard consolidado del Gestor
-- [ ] Test: las notificaciones se disparan solo para los eventos definidos
+- [ ] Test: el miembro ve solo su propia data — nunca la de otros miembros
+- [ ] Test: el Gestor ve datos de todos los miembros y los totales consolidados
+- [ ] Test: las propiedades `sin_asignar` aparecen correctamente en el dashboard del Gestor
+- [ ] Test: las notificaciones toast se disparan solo para los eventos definidos
 
 ---
 
@@ -535,9 +576,27 @@ debe ver lo mismo como si fuera un gestor de propiedades individual esto visualm
 
 ---
 
-### Sprint 9 — QA general, seguridad y corrección de errores
+### Sprint 9 — QA general, rendimiento, responsividad y seguridad
 
-**Objetivo:** revisión integral de todo el sistema antes de salir a producción.
+**Objetivo:** revisión integral de todo el sistema antes de salir a producción, validando funcionalidad, calidad visual, rendimiento y seguridad.
+
+**Responsividad:**
+- [ ] Revisar todas las pantallas nuevas en móvil, tablet y escritorio
+- [ ] Verificar que ninguna pantalla tiene scroll horizontal
+- [ ] Verificar que los modales (permisos, invitación) se adaptan correctamente en pantallas pequeñas
+- [ ] Verificar que los dashboards reorganizan sus columnas en móvil sin perder legibilidad
+
+**Rendimiento:**
+- [ ] Medir tiempos de respuesta del dashboard consolidado del Gestor Empresarial con datos reales (múltiples miembros y propiedades)
+- [ ] Verificar que las consultas por `organization_id` usan los índices definidos — sin full table scans
+- [ ] Validar que los endpoints AJAX responden en tiempos razonables bajo carga
+- [ ] Verificar que las animaciones GSAP respetan `prefers-reduced-motion`
+
+**Experiencia de usuario:**
+- [ ] Verificar que todas las acciones que toman tiempo muestran estado de carga
+- [ ] Verificar que los toasts de éxito/error aparecen en todos los flujos nuevos
+- [ ] Verificar que los formularios mantienen datos al fallar — no se borran
+- [ ] Verificar que todos los mensajes de error están en español y son claros
 
 **Seguridad:**
 - [ ] Auditoría de aislamiento de datos entre organizaciones
@@ -548,7 +607,7 @@ debe ver lo mismo como si fuera un gestor de propiedades individual esto visualm
 **Testing:**
 - [ ] Suite de tests de integración: invitación, permisos, cancelación, aislamiento de data, flujo QR
 - [ ] Testing de regresión: las funcionalidades del Gestor Individual no se vieron afectadas
-- [ ] Testing de UI en los navegadores y dispositivos objetivo
+- [ ] Testing de accesibilidad básica: navegación por teclado en modales y toasts, contraste WCAG AA
 
 ---
 

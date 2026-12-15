@@ -168,26 +168,36 @@ $plan_lines = static function ( array $definition ) use ( $feature_lbls ) {
 	<?php endif; ?>
 
 	<?php
-	// Mostrar QR para cualquier usuario gestionado excepto Empresarial (pago personalizado).
+	// Determinar qué plan se muestra en el bloque QR: empresarial si ya están en ese
+	// plan o tienen una solicitud pendiente de él; en cualquier otro caso, básico.
+	$af_qr_plan = ( 'empresarial' === $current || ( $request && 'empresarial' === $request['plan'] ) )
+		? 'empresarial'
+		: 'basic';
 	$af_qr_path = ARRIENDO_FACIL_PLUGIN_DIR . 'assets/images/qr-de-una.png';
-	$af_qr_data = $managed && 'empresarial' !== $current && file_exists( $af_qr_path )
+	$af_qr_data = $managed && file_exists( $af_qr_path )
 		? base64_encode( file_get_contents( $af_qr_path ) ) // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode,WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		: '';
-	// Abrir automáticamente si aún no han pagado (Free o solicitud pendiente).
-	$af_qr_open = 'free' === $current || ( $request && 'basic' === $request['plan'] );
+	// Abrir automáticamente si aún no han pagado o tienen una solicitud pendiente.
+	$af_qr_open = 'free' === $current || ( $request && in_array( $request['plan'], array( 'basic', 'empresarial' ), true ) );
 	if ( $af_qr_data ) :
-		$af_wa_url = Arriendo_Facil_Plan_Billing::whatsapp_url();
+		$af_wa_url      = Arriendo_Facil_Plan_Billing::whatsapp_url();
+		$af_qr_label    = $definitions[ $af_qr_plan ]['label'];
+		$af_qr_price    = (float) $definitions[ $af_qr_plan ]['price'];
+		$af_qr_decimals = fmod( $af_qr_price, 1 ) !== 0.0 ? 2 : 0;
+		$af_qr_unit     = 'empresarial' === $af_qr_plan
+			? __( '/ propiedad / mes', 'arriendo-facil' )
+			: __( '/ mes', 'arriendo-facil' );
 	?>
 	<details class="af-plan-payment-qr" <?php echo $af_qr_open ? 'open' : ''; ?> aria-label="<?php esc_attr_e( 'Instrucciones de pago', 'arriendo-facil' ); ?>">
 		<summary class="af-plan-payment-qr__toggle">
 			<?php echo af_lucide( 'credit-card', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-			<?php esc_html_e( '¿Cómo pagar el Plan Profesional?', 'arriendo-facil' ); ?>
+			<?php echo esc_html( sprintf( /* translators: %s: plan name */ __( '¿Cómo pagar el Plan %s?', 'arriendo-facil' ), $af_qr_label ) ); ?>
 			<span class="af-plan-payment-qr__toggle-hint"><?php esc_html_e( 'Ver instrucciones y QR', 'arriendo-facil' ); ?></span>
 		</summary>
 		<div class="af-plan-payment-qr__body">
 			<div class="af-plan-payment-qr__info">
-				<h3><?php echo esc_html( sprintf( /* translators: %s: plan name */ __( 'Paga el Plan %s', 'arriendo-facil' ), $definitions['basic']['label'] ) ); ?></h3>
-				<p class="af-plan-payment-qr__price">$<?php echo esc_html( number_format_i18n( (float) $definitions['basic']['price'], 0 ) ); ?> <?php esc_html_e( '/ mes', 'arriendo-facil' ); ?></p>
+				<h3><?php echo esc_html( sprintf( /* translators: %s: plan name */ __( 'Paga el Plan %s', 'arriendo-facil' ), $af_qr_label ) ); ?></h3>
+				<p class="af-plan-payment-qr__price">$<?php echo esc_html( number_format_i18n( $af_qr_price, $af_qr_decimals ) ); ?> <?php echo esc_html( $af_qr_unit ); ?></p>
 				<ol class="af-plan-payment-qr__steps">
 					<li><?php esc_html_e( 'Escanea el QR con tu app de Banco Pichincha o Deuna y realiza la transferencia.', 'arriendo-facil' ); ?></li>
 					<li><?php esc_html_e( 'Envíanos el comprobante por WhatsApp — activamos tu plan en breve.', 'arriendo-facil' ); ?></li>

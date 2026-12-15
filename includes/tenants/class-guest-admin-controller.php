@@ -277,8 +277,14 @@ class Arriendo_Facil_Guest_Admin_Controller {
 				)
 			);
 		} else {
-			error_log( 'Arriendo Facil: no se pudo crear el inquilino: ' . $wpdb->last_error ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-			wp_send_json_error( array( 'message' => __( 'No se pudo crear el huesped.', 'arriendo-facil' ) ) );
+			$db_err = $wpdb->last_error;
+			error_log( 'Arriendo Facil: no se pudo crear el inquilino: ' . $db_err ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			wp_send_json_error(
+				array(
+					'message' => __( 'No se pudo crear el huesped.', 'arriendo-facil' ) .
+						( $db_err ? ' Error de base de datos: ' . $db_err : '' ),
+				)
+			);
 		}
 	}
 
@@ -501,7 +507,14 @@ class Arriendo_Facil_Guest_Admin_Controller {
 		);
 
 		if ( false === $updated ) {
-			wp_send_json_error( array( 'message' => __( 'No se pudo actualizar el huesped.', 'arriendo-facil' ) ) );
+			$db_err = $wpdb->last_error;
+			error_log( 'Arriendo Facil: no se pudo actualizar el inquilino #' . $guest_id . ': ' . $db_err ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			wp_send_json_error(
+				array(
+					'message' => __( 'No se pudo actualizar el huesped.', 'arriendo-facil' ) .
+						( $db_err ? ' Error de base de datos: ' . $db_err : '' ),
+				)
+			);
 		}
 
 		wp_send_json_success(

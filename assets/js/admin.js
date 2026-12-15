@@ -1329,16 +1329,32 @@
 			} )
 			.fail( function ( jqXHR ) {
 				$submit.prop( 'disabled', false );
-				// Log the raw HTTP status and first 300 chars of the response so the
-				// developer can tell whether the server returned a 403 (nonce/post_max_size),
-				// a 500 (PHP fatal), or something else without touching server logs.
+
+				var httpStatus = jqXHR.status || 0;
+				var rawText    = ( jqXHR.responseText || '' ).substring( 0, 500 );
+
 				if ( window.console && console.error ) {
-					console.error(
-						'[AF] af_create_guest falló — HTTP ' + ( jqXHR.status || 0 ) +
-						' — ' + ( jqXHR.responseText || '' ).substring( 0, 300 )
-					);
+					console.error( '[AF] af_create_guest falló — HTTP ' + httpStatus + ' — ' + rawText );
 				}
-				notify( 'La solicitud fallo.' );
+
+				// Intentar extraer el mensaje real del JSON de respuesta antes de
+				// mostrar un mensaje genérico. Útil cuando el servidor devuelve 403,
+				// 413, 500 con un cuerpo JSON válido.
+				var userMsg = 'La solicitud falló (HTTP ' + httpStatus + ').';
+				try {
+					var parsed = JSON.parse( jqXHR.responseText );
+					if ( parsed && parsed.data && parsed.data.message ) {
+						userMsg = parsed.data.message + ' (HTTP ' + httpStatus + ')';
+					}
+				} catch ( e ) {
+					// La respuesta no es JSON (PHP fatal, HTML de error, etc.).
+					// Mostrar fragmento del body para que el operador pueda orientarse.
+					if ( rawText ) {
+						userMsg += ' Respuesta del servidor: ' + rawText.replace( /<[^>]+>/g, '' ).substring( 0, 200 );
+					}
+				}
+
+				notify( userMsg );
 			} );
 	} );
 

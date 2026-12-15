@@ -179,12 +179,31 @@ class Arriendo_Facil_Guest_Admin_Controller {
 		global $wpdb;
 
 		$existing = $wpdb->get_row(
-			$wpdb->prepare( "SELECT id, deleted_at FROM {$wpdb->prefix}af_guests WHERE email = %s LIMIT 1", $email )
+			$wpdb->prepare( "SELECT id, user_id, deleted_at FROM {$wpdb->prefix}af_guests WHERE email = %s LIMIT 1", $email )
 		);
 		// A tenant removed earlier is brought back with the new data instead of blocking the e-mail.
 		$reactivate_id = ( $existing && ! empty( $existing->deleted_at ) ) ? (int) $existing->id : 0;
 		if ( $existing && ! $reactivate_id ) {
-			wp_send_json_error( array( 'message' => __( 'Ya existe un inquilino registrado con ese correo.', 'arriendo-facil' ) ), 409 );
+			// Si el guest row existe pero el WP user vinculado ya no existe (registro
+			// incompleto cuyo usuario fue borrado en rollback pero la fila af_guests
+			// quedó huérfana), se trata igual que un soft-delete: se reactiva con los
+			// nuevos datos en lugar de bloquear el correo indefinidamente.
+			$orphaned = false;
+			if ( ! empty( $existing->user_id ) ) {
+				$linked_user = get_user_by( 'id', (int) $existing->user_id );
+				if ( ! $linked_user ) {
+					$orphaned = true;
+				}
+			} elseif ( empty( $existing->user_id ) || 0 === (int) $existing->user_id ) {
+				// Fila sin user_id vinculado y sin deleted_at: también huérfana.
+				$orphaned = true;
+			}
+
+			if ( $orphaned ) {
+				$reactivate_id = (int) $existing->id;
+			} else {
+				wp_send_json_error( array( 'message' => __( 'Ya existe un inquilino registrado con ese correo.', 'arriendo-facil' ) ), 409 );
+			}
 		}
 		if ( $reactivate_id && ! Arriendo_Facil_Tenancy::can_manage_all() ) {
 			$mine = (int) $wpdb->get_var(

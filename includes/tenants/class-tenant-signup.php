@@ -952,6 +952,16 @@ class Arriendo_Facil_Tenant_Signup {
 			return;
 		}
 
+		// Elimina también la fila de af_guests creada durante el registro incompleto.
+		// Solo borra filas que este usuario posee (user_id = $user_id) para no tocar
+		// registros previos creados por el gestor y luego vinculados al mismo correo.
+		global $wpdb;
+		$wpdb->delete(
+			$wpdb->prefix . 'af_guests',
+			array( 'user_id' => $user_id ),
+			array( '%d' )
+		);
+
 		if ( ! function_exists( 'wp_delete_user' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/user.php';
 		}

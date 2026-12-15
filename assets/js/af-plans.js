@@ -111,6 +111,17 @@
 			meter.hidden = true;
 		}
 
+		var qrDiv = modal.querySelector('.af-plan-modal__qr');
+		var qrImgEl = qrDiv && qrDiv.querySelector('img');
+		if (qrDiv) {
+			if (o.qr && qrImgEl) {
+				qrImgEl.src = o.qr;
+				qrDiv.hidden = false;
+			} else {
+				qrDiv.hidden = true;
+			}
+		}
+
 		onConfirm = o.onConfirm || null;
 		primary.onclick = function () {
 			if (onConfirm) {
@@ -423,12 +434,18 @@
 			var plan = choose.getAttribute('data-af-plan-choose');
 			var label = choose.getAttribute('data-plan-label');
 			var price = choose.getAttribute('data-plan-price');
+			var qrSrc = null;
+			if (plan !== 'free' && plan !== 'empresarial') {
+				var qrPageImg = document.querySelector('.af-plan-payment-qr__qr img');
+				qrSrc = qrPageImg ? qrPageImg.src : null;
+			}
 			openModal({
 				tone: 'confirm',
 				title: String(i18n.requestTitle || '').replace('%s', label),
 				text: plan === 'free'
 					? i18n.toFreeText
 					: String(i18n.requestText || '').replace('%1$s', label).replace('%2$s', price),
+				qr: qrSrc,
 				primaryLabel: plan === 'free' ? i18n.toFreeConfirm : i18n.requestConfirm,
 				secondaryLabel: i18n.back,
 				onConfirm: function (btn) { act('af_plan_request', { plan: plan }, btn); }

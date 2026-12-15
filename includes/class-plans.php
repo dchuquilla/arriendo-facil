@@ -1149,6 +1149,10 @@ class Arriendo_Facil_Plans {
 					<div class="af-plan-modal__meter-bar"><i></i></div>
 					<span class="af-plan-modal__meter-label"></span>
 				</div>
+				<div class="af-plan-modal__qr" hidden>
+					<img src="" alt="<?php esc_attr_e( 'QR de pago — Banco Pichincha / De Una', 'arriendo-facil' ); ?>" width="160" height="160" />
+					<p class="af-plan-modal__qr-label"><?php esc_html_e( 'Escanea con tu app de Banco Pichincha o De Una', 'arriendo-facil' ); ?></p>
+				</div>
 				<div class="af-plan-modal__actions">
 					<button type="button" class="button af-btn af-btn--ghost" data-af-plan-close></button>
 					<button type="button" class="button af-btn af-plan-modal__primary"></button>

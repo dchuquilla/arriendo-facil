@@ -350,21 +350,36 @@ Estos requerimientos aplican a **todos los sprints** — no son un sprint final,
 
 ---
 
-## Pendiente por definir
+## Decisiones cerradas — referencia rápida
 
-### Dashboard del Gestor Empresarial — detalle de métricas
-- [ ] ¿Qué campos específicos muestra la vista de "actividad por miembro"? (ej. última acción, propiedades activas, pagos registrados este mes, contratos activos)
-- [ ] ¿El Gestor Empresarial puede ver el detalle completo de una propiedad de un miembro directamente desde el dashboard, o solo los totales?
+Todos los pendientes están resueltos. Esta sección resume las decisiones finales para consulta rápida.
 
-### Propiedades "sin asignar" — vista en el dashboard
-- [ ] Cuando se remueve un miembro y sus propiedades quedan en estado `sin_asignar`, ¿cómo las ve el Gestor Empresarial? ¿Aparecen en una sección separada del dashboard o mezcladas con las suyas?
-
-### Panel de seguimiento de pagos del Super Admin
-- [ ] ¿Qué campos muestra cada registro de pago? (ej. gestor, plan, fecha de comprobante recibido, estado, fecha de vencimiento próximo)
-- [ ] ¿El Super Admin puede filtrar por estado (pagado, pendiente, próximo a vencer) o por plan?
-
-### QR de pago — generación
-- [ ] ¿El QR es una imagen estática subida al sistema o se genera desde código (ej. con una librería PHP a partir del número de cuenta o CBU)?
+| Tema | Decisión |
+|---|---|
+| Pertenencia de miembro a org | Tabla propia `af_organization_members` — diseño relacional horizontal |
+| Usuario de miembro invitado | Usuario WordPress nuevo creado al aceptar la invitación |
+| Miembro en múltiples orgs | No — un miembro pertenece a una sola organización a la vez |
+| Datos del miembro removido | Quedan en estado `sin_asignar` dentro de la org; el Gestor los reasigna manualmente |
+| Límite de propiedades para miembros | Sin límite — cubiertos por el plan Empresarial del Gestor |
+| Modela BD organización | Tabla `af_organizations` relacional, escalado horizontal |
+| `organization_id` en propiedades/inquilinos | Sí — campo explícito, no inferido por `user_id` |
+| Aislamiento de data entre orgs | Filtro por `organization_id` en todas las consultas relevantes |
+| Duración del token de invitación | 3 días — un solo uso, no reutilizable tras aceptar o vencer |
+| Token vencido | Pantalla clara pidiendo al invitado que solicite una nueva invitación |
+| Correo invitado ya registrado | Debe usar un correo distinto — se le informa en pantalla |
+| Módulos de permisos configurables | Facturación, Mantenimiento y Pagos — toggle on/off por módulo completo |
+| Niveles dentro de módulo | No — módulo completo activado o desactivado (más simple para delegar tareas) |
+| Cambio de permisos | Aplica de inmediato — sin confirmación del miembro; toast de confirmación al Gestor |
+| Dashboard del Miembro | Igual al del Gestor Individual, filtrado por sus propias propiedades |
+| Dashboard Gestor Empresarial | Métricas agregadas de toda la org + actividad por miembro + sección `sin_asignar` |
+| Vista de actividad por miembro | Totales (propiedades activas, inquilinos, pagos del mes, contratos próximos a vencer) + botón "Ver detalle" que abre la vista completa de ese miembro |
+| Ver detalle de propiedad de un miembro | Sí — el Gestor puede abrir la vista completa de cualquier miembro desde el dashboard |
+| Propiedades `sin_asignar` | Sección separada y destacada en el dashboard del Gestor para identificarlas y gestionarlas rápido |
+| Notificaciones al Gestor Empresarial | Solo eventos relevantes: contrato concretado, pago registrado, quejas urgentes — como toasts GSAP |
+| QR de pago | Imagen estática configurable por el Super Admin — el banco genera el QR real, el admin lo sube; si cambia la cuenta, sube uno nuevo |
+| WhatsApp para comprobantes | El número configurado globalmente — el mismo para todos los planes |
+| Panel de pagos Super Admin | Campos: gestor, plan, estado (activo / próximo a vencer / vencido / suspendido), fecha de vencimiento, último pago registrado. Filtros: por estado y por plan |
+| Toasts y animaciones GSAP | Todas las alertas de éxito/error son toasts — nunca modales bloqueantes; respetan `prefers-reduced-motion` |
 
 ---
 
@@ -374,17 +389,30 @@ Estos requerimientos aplican a **todos los sprints** — no son un sprint final,
 
 ---
 
-### Sprint 0 — Definición y diseño _(pre-desarrollo)_
+### Sprint 0 — Diseño y arquitectura _(pre-desarrollo)_
 
-**Objetivo:** cerrar los últimos pendientes de diseño antes de escribir código.
+**Objetivo:** todas las decisiones de negocio están cerradas (ver _Decisiones cerradas_). Este sprint es de arquitectura técnica y diseño de UI antes de escribir código.
 
-**Tareas:**
-- [ ] Resolver los ítems de _Pendiente por definir_ (detalle de métricas del dashboard, campos del panel de pagos del Super Admin, generación del QR)
-- [ ] Esquema final de BD: `af_organizations`, `af_organization_members`, campos `organization_id`, estado `sin_asignar`, índices para consultas por `organization_id`
-- [ ] Definir roles WordPress nuevos: `af_org_admin`, `af_org_member` y sus capacidades
-- [ ] Wireframes: configuración de organización, gestión de miembros, modal de permisos con toggles, dashboard por rol (miembro vs gestor), pantalla de invitación, pantalla de pago con QR, panel de seguimiento de pagos del Super Admin
-- [ ] Definir breakpoints y comportamiento responsivo de cada pantalla nueva antes de implementar
-- [ ] Validar que las animaciones GSAP planificadas respetan `prefers-reduced-motion`
+**Arquitectura:**
+- [ ] Esquema final de BD: `af_organizations`, `af_organization_members`, campo `organization_id` en propiedades e inquilinos, estado `sin_asignar`, índices para consultas por `organization_id`
+- [ ] Definir roles WordPress nuevos: `af_org_admin`, `af_org_member` con sus capacidades específicas
+- [ ] Mapear todos los endpoints AJAX existentes que necesitan validación de scope de organización
+
+**Diseño de UI (wireframes):**
+- [ ] Dashboard del Miembro (igual al individual, filtrado)
+- [ ] Dashboard del Gestor Empresarial: sección de métricas consolidadas, tabla de actividad por miembro, sección destacada de propiedades `sin_asignar`
+- [ ] Modal de permisos por miembro: 3 toggles (Facturación, Mantenimiento, Pagos) + toast de confirmación
+- [ ] Pantalla de configuración de organización
+- [ ] Pantalla de gestión de miembros: listado con estados y acciones
+- [ ] Pantalla de invitación (email) y pantalla de aceptación de invitación
+- [ ] Pantalla de token vencido
+- [ ] Pantalla de pago con QR + pasos para WhatsApp
+- [ ] Panel de seguimiento de pagos del Super Admin
+- [ ] Pantalla de cuenta suspendida / plan vencido
+
+**Calidad:**
+- [ ] Definir breakpoints y comportamiento responsivo de cada pantalla antes de implementar
+- [ ] Confirmar que las animaciones GSAP planificadas respetan `prefers-reduced-motion`
 
 ---
 
@@ -417,10 +445,11 @@ Estos requerimientos aplican a **todos los sprints** — no son un sprint final,
 
 **Funcionalidad:**
 - [ ] Alerta en el panel al acercarse/vencer el período Free o el ciclo mensual Profesional
-- [ ] Display del **QR de pago estático** (misma imagen para todos los usuarios y planes)
-- [ ] Mensaje prearmado para WhatsApp al número configurado globalmente, incluyendo: nombre del usuario, correo y plan solicitado (o "pago mensual" según el caso)
-- [ ] Recordatorio mensual para gestores Profesionales próximos al vencimiento del ciclo
-- [ ] **Panel del Super Admin:** listado de gestores con estado de pago, fecha de vencimiento, comprobantes recibidos, con filtros por estado (pagado, pendiente, próximo a vencer) y por plan
+- [ ] Display del **QR de pago** — imagen estática subida por el Super Admin desde su configuración (el banco o plataforma de pago genera el QR real; si cambia la cuenta, el admin sube uno nuevo)
+- [ ] Configuración del Super Admin: campo para subir/reemplazar la imagen del QR y el número de WhatsApp global
+- [ ] Mensaje prearmado para WhatsApp al número configurado globalmente: nombre del usuario, correo y plan solicitado (o indicando que es el pago mensual)
+- [ ] Recordatorio automático para gestores Profesionales próximos al vencimiento del ciclo mensual
+- [ ] **Panel del Super Admin — seguimiento de pagos:** listado de todos los gestores con campos: nombre, correo, plan activo, estado (activo / próximo a vencer / vencido / suspendido), fecha de vencimiento, último pago registrado. Filtros: por estado y por plan
 
 **Diseño:**
 - [ ] Pantalla de pago clara: QR prominente, instrucciones de WhatsApp en pasos numerados simples
@@ -537,8 +566,9 @@ Estos requerimientos aplican a **todos los sprints** — no son un sprint final,
 
 **Dashboard del Gestor Empresarial:**
 - [ ] Métricas agregadas de toda la organización: totales financieros, vacancia global, contratos por vencer (30/60/90 días), alertas de cobro pendientes
-- [ ] Vista de actividad por miembro: propiedades activas, pagos registrados, contratos activos
-- [ ] Sección de propiedades `sin_asignar` (de miembros removidos) pendientes de reasignar
+- [ ] Tabla de actividad por miembro: propiedades activas, inquilinos activos, pagos registrados este mes, contratos próximos a vencer — con botón "Ver detalle" que abre la vista completa de ese miembro
+- [ ] El Gestor puede navegar a la vista completa de cualquier miembro y ver sus propiedades e inquilinos como si fuera él
+- [ ] **Sección destacada de propiedades `sin_asignar`**: separada visualmente del resto, con alerta clara para que el Gestor las identifique y reasigne rápido
 - [ ] Filtros: ver toda la org o filtrar por miembro específico
 - [ ] Notificaciones como toasts (GSAP) solo para eventos relevantes: contrato concretado, pago registrado, quejas urgentes — sin spam del día a día
 

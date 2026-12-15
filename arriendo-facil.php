@@ -27,6 +27,35 @@ if ( file_exists( $af_composer_autoload ) ) {
 	require_once $af_composer_autoload;
 }
 
+// Initialize Sentry as early as possible to catch all subsequent errors.
+// Add `define( 'AF_SENTRY_DSN', 'your-dsn-here' );` to wp-config.php to enable.
+if ( function_exists( '\Sentry\init' ) && defined( 'AF_SENTRY_DSN' ) && AF_SENTRY_DSN ) {
+	$af_is_debug = defined( 'WP_DEBUG' ) && WP_DEBUG;
+	\Sentry\init( [
+		'dsn'                  => AF_SENTRY_DSN,
+		'environment'          => $af_is_debug ? 'development' : 'production',
+		'release'              => 'arriendo-facil@' . ARRIENDO_FACIL_VERSION,
+		'traces_sample_rate'   => $af_is_debug ? 1.0 : 0.1,
+		'profiles_sample_rate' => $af_is_debug ? 1.0 : 0.0,
+	] );
+
+	// Attach the authenticated WordPress user to every Sentry event.
+	add_action(
+		'init',
+		static function () {
+			$user_id = get_current_user_id();
+			if ( $user_id ) {
+				\Sentry\configureScope(
+					static function ( \Sentry\State\Scope $scope ) use ( $user_id ): void {
+						$scope->setUser( [ 'id' => $user_id ] );
+					}
+				);
+			}
+		},
+		1
+	);
+}
+
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-activator.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-text-normalizer.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-identity-validator.php';
@@ -530,6 +559,27 @@ add_action( 'wp_enqueue_scripts', 'arriendo_facil_remove_rentabilizar_cta', 30 )
  * WP-Cron callback: processes pending AI queue tasks in the background.
  */
 add_action( 'af_process_ai_queue', Arriendo_Facil_Job_Lock::guard( 'af_process_ai_queue', array( 'Arriendo_Facil_AI_Service', 'process_queued_ai_tasks' ) ) );
+
+// TEMPORARY: Sentry verification endpoint — remove after confirming events arrive.
+// Trigger with: curl -s -X GET "https://TU-SITIO/wp-json/af/v1/sentry-test-error" --cookie "wordpress_logged_in_...=..."
+add_action(
+	'rest_api_init',
+	static function () {
+		register_rest_route(
+			'af/v1',
+			'/sentry-test-error',
+			[
+				'methods'             => 'GET',
+				'callback'            => static function () {
+					throw new \RuntimeException( 'Sentry test error ' . time() );
+				},
+				'permission_callback' => static function () {
+					return current_user_can( 'manage_options' );
+				},
+			]
+		);
+	}
+);
 
 /**
  * REST endpoint: returns the status of a queued AI task.

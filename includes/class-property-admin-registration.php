@@ -1008,6 +1008,7 @@ class Arriendo_Facil_Property_Admin_Registration {
 		try {
 			$token = bin2hex( random_bytes( 32 ) );
 		} catch ( Exception $exception ) {
+			\Sentry\captureException( $exception );
 			return new WP_Error( 'af_token_entropy_failed', __( 'No se pudo generar un token seguro.', 'arriendo-facil' ) );
 		}
 
@@ -1482,6 +1483,7 @@ class Arriendo_Facil_Property_Admin_Registration {
 
 			return 'v1:' . base64_encode( $nonce . $ciphertext );
 		} catch ( Exception $exception ) {
+			\Sentry\captureException( $exception );
 			error_log( '[AF Security] admin sensitive encryption failure: ' . $exception->getMessage() );
 			return '';
 		}

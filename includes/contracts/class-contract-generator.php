@@ -214,6 +214,7 @@ class Arriendo_Facil_Contract_Generator {
 					$contract_text = trim( wp_strip_all_tags( $ai_result['contract_text'] ) );
 				}
 			} catch ( Throwable $throwable ) {
+				\Sentry\captureException( $throwable );
 				error_log( 'Arriendo Facil AI contract drafting failed: ' . $throwable->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 			}
 		}
@@ -469,6 +470,7 @@ class Arriendo_Facil_Contract_Generator {
 					$phpword_success = true;
 				}
 			} catch ( \Throwable $e ) {
+				\Sentry\captureException( $e );
 				error_log( 'Arriendo Facil owner-template generation: fill_template_with_tokens exception for lease_id=' . $lease_id . ': ' . $e->getMessage() );
 			}
 		}
@@ -499,6 +501,7 @@ class Arriendo_Facil_Contract_Generator {
 					error_log( 'Arriendo Facil owner-template generation: fill_template_with_markdown failed for lease_id=' . $lease_id . '; falling through to direct XML methods' );
 				}
 			} catch ( \Throwable $e ) {
+				\Sentry\captureException( $e );
 				error_log( 'Arriendo Facil owner-template generation: fill_template_with_markdown exception for lease_id=' . $lease_id . ': ' . $e->getMessage() );
 			}
 		}
@@ -625,6 +628,7 @@ class Arriendo_Facil_Contract_Generator {
 				'missing_fields' => $missing_fields,
 			);
 		} catch ( \Throwable $e ) {
+			\Sentry\captureException( $e );
 			error_log( 'Arriendo Facil contract validation exception: ' . $e->getMessage() . ' lease_id=' . $lease_id );
 			return array( 'valid' => false, 'missing_count' => 99, 'missing_fields' => array() );
 		}

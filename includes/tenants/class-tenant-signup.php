@@ -825,6 +825,7 @@ class Arriendo_Facil_Tenant_Signup {
 
 			return 'v1:' . base64_encode( $nonce . $ciphertext );
 		} catch ( Exception $exception ) {
+			\Sentry\captureException( $exception );
 			error_log( '[AF Security] tenant sensitive encryption failure: ' . $exception->getMessage() );
 			return '';
 		}
@@ -960,6 +961,7 @@ class Arriendo_Facil_Tenant_Signup {
 		try {
 			$token = bin2hex( random_bytes( 32 ) );
 		} catch ( Exception $exception ) {
+			\Sentry\captureException( $exception );
 			return new WP_Error( 'af_token_entropy_failed', __( 'No se pudo generar un token seguro.', 'arriendo-facil' ) );
 		}
 

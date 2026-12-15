@@ -1350,6 +1350,7 @@ class Arriendo_Facil_Property_Admin_Onboarding {
 			$plain = sodium_crypto_secretbox_open( $ciphertext, $nonce, $key_material );
 			return false !== $plain ? (string) $plain : '';
 		} catch ( Exception $exception ) {
+			\Sentry\captureException( $exception );
 			error_log( '[AF Security] admin sensitive decryption failure: ' . $exception->getMessage() );
 			return '';
 		}
@@ -1493,6 +1494,7 @@ class Arriendo_Facil_Property_Admin_Onboarding {
 
 			return 'v1:' . base64_encode( $nonce . $ciphertext );
 		} catch ( Exception $exception ) {
+			\Sentry\captureException( $exception );
 			error_log( '[AF Security] admin sensitive encryption failure: ' . $exception->getMessage() );
 			return '';
 		}

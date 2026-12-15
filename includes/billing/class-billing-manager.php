@@ -394,6 +394,7 @@ class Arriendo_Facil_Billing_Manager {
 			error_log( '╔════════════════════════════════════════════════════════════════╗' );
 
 		} catch ( \RuntimeException $e ) {
+			\Sentry\captureException( $e );
 			error_log( '❌ EXCEPTION al firmar: ' . $e->getMessage() );
 			return new WP_Error( 'sri_sign_error', $e->getMessage() );
 		}

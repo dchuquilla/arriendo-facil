@@ -63,6 +63,7 @@ class Arriendo_Facil_Idempotency {
 		try {
 			$data = random_bytes( 16 );
 		} catch ( \Throwable $e ) {
+			\Sentry\captureException( $e );
 			if ( function_exists( 'wp_generate_uuid4' ) ) {
 				return wp_generate_uuid4();
 			}
@@ -104,6 +105,7 @@ class Arriendo_Facil_Idempotency {
 		try {
 			$random = random_bytes( 10 );
 		} catch ( \Throwable $e ) {
+			\Sentry\captureException( $e );
 			$random = '';
 			for ( $i = 0; $i < 10; $i++ ) {
 				$random .= chr( mt_rand( 0, 255 ) );

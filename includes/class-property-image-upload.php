@@ -324,6 +324,7 @@ class Arriendo_Facil_Property_Image_Upload {
 			}
 			$image->clear();
 		} catch ( \Throwable $e ) {
+			\Sentry\captureException( $e );
 			$file['error'] = __( 'No se pudo convertir la imagen JPEG XL. Conviértela a JPG o PNG e inténtalo de nuevo.', 'arriendo-facil' );
 			return $file;
 		}

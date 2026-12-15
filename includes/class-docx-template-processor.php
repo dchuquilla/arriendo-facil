@@ -229,6 +229,7 @@ class Arriendo_Facil_DOCX_Template_Processor {
 					$this->log_docx_event( 'fill_with_ai_mapping_failed', array( 'lease_id' => $lease_id, 'error' => $error_msg ) );
 				}
 			} catch ( \Throwable $e ) {
+				\Sentry\captureException( $e );
 				$this->log_docx_event( 'fill_with_ai_exception', array( 'lease_id' => $lease_id, 'error' => $e->getMessage() ) );
 			}
 		}
@@ -362,6 +363,7 @@ class Arriendo_Facil_DOCX_Template_Processor {
 					$field_map = $this->validate_ai_field_map( $ai_result['field_map'], $blanks_for_ai );
 				}
 			} catch ( \Throwable $e ) {
+				\Sentry\captureException( $e );
 				$this->log_docx_event( 'analyze_preview_ai_exception', array( 'error' => $e->getMessage() ) );
 			}
 		}
@@ -1630,6 +1632,7 @@ class Arriendo_Facil_DOCX_Template_Processor {
 
 			return $success;
 		} catch ( \Throwable $e ) {
+			\Sentry\captureException( $e );
 			$this->log_docx_event( 'fill_template_exception', array( 'error' => $e->getMessage() ) );
 			return false;
 		}
@@ -1850,6 +1853,7 @@ class Arriendo_Facil_DOCX_Template_Processor {
 					}
 				}
 			} catch ( \Throwable $throwable ) {
+				\Sentry\captureException( $throwable );
 				error_log( 'Arriendo Facil DOCX processor AI mapping exception: ' . $throwable->getMessage() );
 			}
 		}
@@ -2825,6 +2829,7 @@ class Arriendo_Facil_DOCX_Template_Processor {
 				return true;
 			}
 		} catch ( \Throwable $e ) {
+			\Sentry\captureException( $e );
 			self::$pandoc_path_cache = '';
 			return false;
 		}
@@ -3269,6 +3274,7 @@ class Arriendo_Facil_DOCX_Template_Processor {
 				'payload'       => $ai_payload,
 			) );
 		} catch ( \Throwable $e ) {
+			\Sentry\captureException( $e );
 			$this->log_docx_event( 'fill_with_markdown_exception', array( 'lease_id' => $lease_id, 'error' => $e->getMessage() ) );
 			return false;
 		}

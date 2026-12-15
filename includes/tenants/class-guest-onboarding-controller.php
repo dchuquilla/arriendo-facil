@@ -395,6 +395,7 @@ class Arriendo_Facil_Guest_Onboarding_Controller {
 		);
 
 		} catch ( Throwable $throwable ) {
+			\Sentry\captureException( $throwable );
 			error_log( 'Arriendo Facil ajax_submit_guest_profile_by_token exception: ' . $throwable->getMessage() . ' | ' . $throwable->getFile() . ':' . $throwable->getLine() );
 			wp_send_json_error(
 				array(

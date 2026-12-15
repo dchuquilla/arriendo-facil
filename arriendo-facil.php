@@ -560,24 +560,14 @@ add_action( 'wp_enqueue_scripts', 'arriendo_facil_remove_rentabilizar_cta', 30 )
  */
 add_action( 'af_process_ai_queue', Arriendo_Facil_Job_Lock::guard( 'af_process_ai_queue', array( 'Arriendo_Facil_AI_Service', 'process_queued_ai_tasks' ) ) );
 
-// TEMPORARY: Sentry verification endpoint — remove after confirming events arrive.
-// Trigger with: curl -s -X GET "https://TU-SITIO/wp-json/af/v1/sentry-test-error" --cookie "wordpress_logged_in_...=..."
+// TEMPORARY: Sentry verification trigger — remove after confirming events arrive.
+// Visit wp-admin/?sentry_test=1 as administrator to send a test error.
 add_action(
-	'rest_api_init',
+	'admin_init',
 	static function () {
-		register_rest_route(
-			'af/v1',
-			'/sentry-test-error',
-			[
-				'methods'             => 'GET',
-				'callback'            => static function () {
-					throw new \RuntimeException( 'Sentry test error ' . time() );
-				},
-				'permission_callback' => static function () {
-					return current_user_can( 'manage_options' );
-				},
-			]
-		);
+		if ( isset( $_GET['sentry_test'] ) && current_user_can( 'manage_options' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			throw new \RuntimeException( 'Sentry test error ' . time() );
+		}
 	}
 );
 

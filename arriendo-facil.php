@@ -35,8 +35,36 @@ if ( function_exists( '\Sentry\init' ) && defined( 'AF_SENTRY_DSN' ) && AF_SENTR
 		'dsn'                  => AF_SENTRY_DSN,
 		'environment'          => $af_is_debug ? 'development' : 'production',
 		'release'              => 'arriendo-facil@' . ARRIENDO_FACIL_VERSION,
-		'traces_sample_rate'   => $af_is_debug ? 1.0 : 0.1,
-		'profiles_sample_rate' => $af_is_debug ? 1.0 : 0.0,
+		'traces_sample_rate'   => 0.0, // Tracing desactivado — preserva cuota para errores críticos.
+		'profiles_sample_rate' => 0.0,
+		// Captura fatales de cualquier origen + warnings solo del plugin.
+		'error_types'          => E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_WARNING | E_USER_WARNING,
+		'before_send'          => static function ( \Sentry\Event $event, ?\Sentry\EventHint $hint ): ?\Sentry\Event {
+			$level = $event->getLevel();
+
+			// Errores fatales: siempre capturar sin importar el origen.
+			if ( \Sentry\Severity::fatal() === $level || \Sentry\Severity::error() === $level ) {
+				return $event;
+			}
+
+			// Warnings: solo capturar si el stack trace toca código del plugin.
+			if ( \Sentry\Severity::warning() === $level ) {
+				foreach ( $event->getExceptions() as $exception ) {
+					$stacktrace = $exception->getStacktrace();
+					if ( ! $stacktrace ) {
+						continue;
+					}
+					foreach ( $stacktrace->getFrames() as $frame ) {
+						if ( $frame->getFile() && str_contains( $frame->getFile(), 'arriendo-facil' ) ) {
+							return $event;
+						}
+					}
+				}
+				return null; // Warning externo (WP core u otro plugin) — descartar.
+			}
+
+			return null; // Notices, deprecated y demás — descartar.
+		},
 	] );
 
 	// Attach the authenticated WordPress user to every Sentry event.

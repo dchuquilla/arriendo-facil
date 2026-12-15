@@ -353,13 +353,27 @@ class Arriendo_Facil_Tenant_Signup {
 		}
 
 		if ( email_exists( $email ) ) {
-			wp_send_json_error(
-				array(
-					'code'    => 'email_exists',
-					'message' => __( 'Ese correo ya tiene una cuenta. Inicia sesion o recupera tu contrasena.', 'arriendo-facil' ),
-				),
-				409
-			);
+			// Si el usuario existe pero su registro quedó incompleto (sin verificar y sin
+			// arrendamientos activos), el sistema lo elimina y permite reintentar el registro.
+			// Esto cubre el caso donde wp_insert_user tuvo éxito pero un paso posterior falló
+			// y dejó un usuario huérfano bloqueando el correo.
+			$existing_user = get_user_by( 'email', $email );
+			if ( $existing_user instanceof WP_User
+				&& in_array( 'af_tenant', (array) $existing_user->roles, true )
+				&& ! (int) get_user_meta( (int) $existing_user->ID, 'af_tenant_email_verified', true )
+				&& ! $this->tenant_has_active_lease( (int) $existing_user->ID )
+			) {
+				$this->log_tenant_signup_security_event( 'orphaned_registration_cleanup', $email );
+				$this->delete_tenant_user_safely( (int) $existing_user->ID );
+			} else {
+				wp_send_json_error(
+					array(
+						'code'    => 'email_exists',
+						'message' => __( 'Ese correo ya tiene una cuenta. Inicia sesion o recupera tu contrasena.', 'arriendo-facil' ),
+					),
+					409
+				);
+			}
 		}
 
 		$id_fingerprint = $this->build_tenant_identity_fingerprint( $id_number );
@@ -420,6 +434,7 @@ class Arriendo_Facil_Tenant_Signup {
 
 		$schema_result = Arriendo_Facil_Guest::ensure_guest_extra_columns();
 		if ( is_wp_error( $schema_result ) ) {
+			$this->delete_tenant_user_safely( $user_id );
 			wp_send_json_error( array( 'message' => $schema_result->get_error_message() ), 500 );
 		}
 
@@ -1143,6 +1158,30 @@ class Arriendo_Facil_Tenant_Signup {
 			'af_tenant_email_unverified',
 			__( 'Debes verificar tu correo antes de iniciar sesion. Revisa la bandeja de entrada del email registrado.', 'arriendo-facil' )
 		);
+	}
+
+	/**
+	 * Returns true when the tenant has at least one active lease — used as a
+	 * safety guard before wiping an orphaned incomplete registration.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 * @return bool
+	 */
+	private function tenant_has_active_lease( $user_id ) {
+		global $wpdb;
+		$user_id = absint( $user_id );
+		if ( ! $user_id ) {
+			return false;
+		}
+		$count = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->prefix}af_leases l
+				 INNER JOIN {$wpdb->prefix}af_guests g ON g.id = l.guest_id
+				 WHERE g.user_id = %d AND l.status = 'active'",
+				$user_id
+			)
+		);
+		return $count > 0;
 	}
 
 	/**

@@ -560,16 +560,6 @@ add_action( 'wp_enqueue_scripts', 'arriendo_facil_remove_rentabilizar_cta', 30 )
  */
 add_action( 'af_process_ai_queue', Arriendo_Facil_Job_Lock::guard( 'af_process_ai_queue', array( 'Arriendo_Facil_AI_Service', 'process_queued_ai_tasks' ) ) );
 
-// TEMPORARY: Sentry verification trigger — remove after confirming events arrive.
-// Visit wp-admin/?sentry_test=1 as administrator to send a test error.
-add_action(
-	'admin_init',
-	static function () {
-		if ( isset( $_GET['sentry_test'] ) && current_user_can( 'manage_options' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			throw new \RuntimeException( 'Sentry test error ' . time() );
-		}
-	}
-);
 
 /**
  * REST endpoint: returns the status of a queued AI task.

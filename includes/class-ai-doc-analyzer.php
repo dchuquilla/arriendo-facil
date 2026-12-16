@@ -132,8 +132,12 @@ class Arriendo_Facil_AI_Doc_Analyzer {
 			}
 		}
 
-		if ( ! isset( $seen_types['cedula_papeleta'] ) || count( $unique_docs ) < 2 ) {
-			wp_send_json_error( array( 'message' => __( 'Se necesita la cédula y al menos un documento adicional para el análisis con IA.', 'arriendo-facil' ) ), 400 );
+		$is_foreign = Arriendo_Facil_Guest::is_foreign_nationality( $guest->nationality ?? '' );
+		if ( ! isset( $seen_types['cedula_papeleta'] ) ) {
+			wp_send_json_error( array( 'message' => __( 'Se necesita la cédula o pasaporte para el análisis con IA.', 'arriendo-facil' ) ), 400 );
+		}
+		if ( $is_foreign && ! isset( $seen_types['antecedentes_penales'] ) ) {
+			wp_send_json_error( array( 'message' => __( 'Para inquilinos extranjeros se necesita también el récord policial para el análisis con IA.', 'arriendo-facil' ) ), 400 );
 		}
 
 		$docs_data = array();

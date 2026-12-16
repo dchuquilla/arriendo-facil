@@ -1275,6 +1275,34 @@
 		}
 	} );
 
+	// Botón de calendario: abre el picker nativo oculto y convierte YYYY-MM-DD → DD/MM/AAAA.
+	$( document ).on( 'click', '.af-date-picker-btn', function () {
+		var $native = $( this ).next( '.af-date-picker-native' );
+		if ( $native.length && $native[0].showPicker ) {
+			try { $native[0].showPicker(); } catch ( e ) { /* navegador sin soporte */ }
+		}
+	} );
+	$( document ).on( 'change', '.af-date-picker-native', function () {
+		var val    = $( this ).val(); // YYYY-MM-DD
+		var target = $( this ).data( 'target' );
+		if ( val && target ) {
+			var parts = val.split( '-' );
+			$( '#' + target ).val( parts[2] + '/' + parts[1] + '/' + parts[0] ).trigger( 'input' );
+		}
+	} );
+
+	// Máscara DD/MM/AAAA para los campos de fecha del formulario de inquilino.
+	$( document ).on( 'input', '#af_guest_rental_start_date, #af_guest_rental_end_date', function () {
+		var digits = String( $( this ).val() || '' ).replace( /\D/g, '' ).slice( 0, 8 );
+		var formatted = digits;
+		if ( digits.length > 4 ) {
+			formatted = digits.slice( 0, 2 ) + '/' + digits.slice( 2, 4 ) + '/' + digits.slice( 4 );
+		} else if ( digits.length > 2 ) {
+			formatted = digits.slice( 0, 2 ) + '/' + digits.slice( 2 );
+		}
+		$( this ).val( formatted );
+	} );
+
 	// Antecedentes penales: solo para nacionalidad extranjera (vacío = no definido, no se pide).
 	function afToggleForeignDocs() {
 		var nat = String( $( '#af_guest_nationality' ).val() || '' );
@@ -1308,6 +1336,15 @@
 		formData = new FormData( formEl );
 		formData.set( 'action', 'af_create_guest' );
 		formData.set( 'nonce', afAdmin.guestNonce || formData.get( 'nonce' ) || '' );
+
+		// Convertir DD/MM/AAAA → YYYY-MM-DD para el backend.
+		[ 'rental_start_date', 'rental_end_date' ].forEach( function ( field ) {
+			var raw = String( formData.get( field ) || '' ).trim();
+			if ( /^\d{2}\/\d{2}\/\d{4}$/.test( raw ) ) {
+				var parts = raw.split( '/' );
+				formData.set( field, parts[2] + '-' + parts[1] + '-' + parts[0] );
+			}
+		} );
 
 		$.ajax( {
 			url: afAdmin.ajaxUrl,

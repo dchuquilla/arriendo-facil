@@ -751,8 +751,14 @@ class Arriendo_Facil_Tenant_Prereg {
 		$guest      = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$guests} WHERE email = %s LIMIT 1", $lead->email ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		if ( $guest ) {
-			// La ficha es global por correo: solo se reutiliza si ya es de este gestor.
-			$mine = (int) $guest->created_by === $manager_id || Arriendo_Facil_Tenancy::can_access_guest( (int) $guest->id, $manager_id )
+			// Ficha huérfana: sin gestor ni inmueble asignado (registro incompleto previo).
+			// Cualquier gestor puede reclamarla para evitar que bloquee el correo indefinidamente.
+			$orphaned = ! (int) $guest->created_by && ! (int) $guest->accommodation_id;
+
+			// La ficha es global por correo: solo se reutiliza si ya es de este gestor o es huérfana.
+			$mine = $orphaned
+				|| (int) $guest->created_by === $manager_id
+				|| Arriendo_Facil_Tenancy::can_access_guest( (int) $guest->id, $manager_id )
 				|| ( ! empty( $guest->deleted_at ) && (int) $guest->accommodation_id && Arriendo_Facil_Tenancy::can_access_accommodation( (int) $guest->accommodation_id, $manager_id ) );
 			if ( ! $mine ) {
 				wp_send_json_error( array( 'message' => __( 'Este correo ya está registrado en otra cuenta. Pídele que use otro o contacta soporte.', 'arriendo-facil' ) ), 409 );
@@ -778,18 +784,32 @@ class Arriendo_Facil_Tenant_Prereg {
 			}
 
 			// Ficha sin completar (solo un marcador): se alinea con quien realmente recibe el enlace.
+			// Si además es huérfana, se le asigna el gestor y el inmueble de esta invitación.
 			if ( ! $identified ) {
-				$wpdb->update(
-					$guests,
-					array( 'first_name' => $lead->first_name, 'last_name' => $lead->last_name, 'phone' => $lead->phone ),
-					array( 'id' => (int) $guest->id ),
-					array( '%s', '%s', '%s' ),
-					array( '%d' )
-				);
+				$realign = array( 'first_name' => $lead->first_name, 'last_name' => $lead->last_name, 'phone' => $lead->phone );
+				$rfmts   = array( '%s', '%s', '%s' );
+				if ( $orphaned ) {
+					$realign['accommodation_id'] = $accommodation_id;
+					$realign['created_by']       = $manager_id;
+					$rfmts[]                     = '%d';
+					$rfmts[]                     = '%d';
+				}
+				$wpdb->update( $guests, $realign, array( 'id' => (int) $guest->id ), $rfmts, array( '%d' ) );
 			}
 
 			if ( ! empty( $guest->deleted_at ) ) {
-				$wpdb->update( $guests, array( 'deleted_at' => null, 'deleted_by' => null ), array( 'id' => (int) $guest->id ), array( '%s', '%s' ), array( '%d' ) );
+				$reactivate = array( 'deleted_at' => null, 'deleted_by' => null );
+				$ract_fmts  = array( '%s', '%s' );
+				// Fila soft-deleted sin gestor ni inmueble: aprovechar la reactivación para vincularla.
+				if ( ! (int) $guest->accommodation_id ) {
+					$reactivate['accommodation_id'] = $accommodation_id;
+					$ract_fmts[]                    = '%d';
+				}
+				if ( ! (int) $guest->created_by ) {
+					$reactivate['created_by'] = $manager_id;
+					$ract_fmts[]              = '%d';
+				}
+				$wpdb->update( $guests, $reactivate, array( 'id' => (int) $guest->id ), $ract_fmts, array( '%d' ) );
 			}
 			$guest_id = (int) $guest->id;
 		} else {

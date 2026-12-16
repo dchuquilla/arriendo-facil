@@ -330,19 +330,32 @@ class Arriendo_Facil_Guest_Onboarding_Controller {
 		$first_name = ! empty( $name_parts[0] ) ? AF_Text_Normalizer::proper_name( (string) $name_parts[0] ) : '';
 		$last_name  = count( $name_parts ) > 1 ? AF_Text_Normalizer::proper_name( trim( implode( ' ', array_slice( $name_parts, 1 ) ) ) ) : '';
 
+		$profile_data    = array(
+			'first_name'   => $first_name,
+			'last_name'    => $last_name,
+			'phone'        => $phone,
+			'id_number'    => $id_number,
+			'nationality'  => $nationality,
+			'birth_city'   => '' !== $birth_city ? $birth_city : null,
+			'income_range' => $income_range,
+		);
+		$profile_formats = array( '%s', '%s', '%s', '%s', '%s', '%s', '%s' );
+		// Si el guest no tiene inmueble asignado, lo vinculamos al del token para
+		// que el gestor correspondiente pueda verlo en su panel.
+		if ( $accommodation_id && ! (int) $guest->accommodation_id ) {
+			$profile_data['accommodation_id'] = $accommodation_id;
+			$profile_formats[]                = '%d';
+			$token_owner_id = absint( get_post_meta( $accommodation_id, '_af_owner_id', true ) );
+			if ( $token_owner_id && ! (int) $guest->created_by ) {
+				$profile_data['created_by'] = $token_owner_id;
+				$profile_formats[]          = '%d';
+			}
+		}
 		$updated = $wpdb->update(
 			$wpdb->prefix . 'af_guests',
-			array(
-				'first_name'   => $first_name,
-				'last_name'    => $last_name,
-				'phone'        => $phone,
-				'id_number'    => $id_number,
-				'nationality'  => $nationality,
-				'birth_city'   => '' !== $birth_city ? $birth_city : null,
-				'income_range' => $income_range,
-			),
+			$profile_data,
 			array( 'id' => $guest_id ),
-			array( '%s', '%s', '%s', '%s', '%s', '%s', '%s' ),
+			$profile_formats,
 			array( '%d' )
 		);
 

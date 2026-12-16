@@ -71,16 +71,19 @@ class Arriendo_Facil_Guest_Onboarding {
 			$first_name = ! empty( $name_parts[0] ) ? sanitize_text_field( (string) $name_parts[0] ) : __( 'Arrendatario', 'arriendo-facil' );
 			$last_name  = count( $name_parts ) > 1 ? sanitize_text_field( trim( implode( ' ', array_slice( $name_parts, 1 ) ) ) ) : '';
 
+			$booking_owner_id = absint( get_post_meta( $accommodation_id, '_af_owner_id', true ) );
 			$inserted = $wpdb->insert(
 				$wpdb->prefix . 'af_guests',
 				array(
-					'first_name' => $first_name,
-					'last_name'  => $last_name,
-					'email'      => $guest_email,
-					'phone'      => $guest_phone,
-					'id_number'  => '',
+					'first_name'       => $first_name,
+					'last_name'        => $last_name,
+					'email'            => $guest_email,
+					'phone'            => $guest_phone,
+					'id_number'        => '',
+					'accommodation_id' => $accommodation_id,
+					'created_by'       => $booking_owner_id ?: null,
 				),
-				array( '%s', '%s', '%s', '%s', '%s' )
+				array( '%s', '%s', '%s', '%s', '%s', '%d', '%d' )
 			);
 
 			if ( ! $inserted ) {

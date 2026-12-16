@@ -436,11 +436,23 @@ if ( $is_owner ) {
 				</tr>
 				<tr class="af-guest-link-field" hidden>
 					<th scope="row"><label for="af_guest_rental_start_date"><?php esc_html_e( 'Inicio del arriendo', 'arriendo-facil' ); ?> *</label></th>
-					<td><input type="date" id="af_guest_rental_start_date" name="rental_start_date" /></td>
+					<td>
+						<span class="af-date-field">
+							<input type="text" id="af_guest_rental_start_date" name="rental_start_date" placeholder="DD/MM/AAAA" pattern="\d{2}/\d{2}/\d{4}" inputmode="numeric" autocomplete="off" maxlength="10" />
+							<button type="button" class="af-date-picker-btn" data-target="af_guest_rental_start_date" title="<?php esc_attr_e( 'Elegir fecha', 'arriendo-facil' ); ?>" aria-label="<?php esc_attr_e( 'Elegir fecha de inicio', 'arriendo-facil' ); ?>">&#128197;</button>
+							<input type="date" class="af-date-picker-native" data-target="af_guest_rental_start_date" aria-hidden="true" tabindex="-1" />
+						</span>
+					</td>
 				</tr>
 				<tr class="af-guest-link-field" hidden>
 					<th scope="row"><label for="af_guest_rental_end_date"><?php esc_html_e( 'Fin del arriendo', 'arriendo-facil' ); ?> *</label></th>
-					<td><input type="date" id="af_guest_rental_end_date" name="rental_end_date" /></td>
+					<td>
+						<span class="af-date-field">
+							<input type="text" id="af_guest_rental_end_date" name="rental_end_date" placeholder="DD/MM/AAAA" pattern="\d{2}/\d{2}/\d{4}" inputmode="numeric" autocomplete="off" maxlength="10" />
+							<button type="button" class="af-date-picker-btn" data-target="af_guest_rental_end_date" title="<?php esc_attr_e( 'Elegir fecha', 'arriendo-facil' ); ?>" aria-label="<?php esc_attr_e( 'Elegir fecha de fin', 'arriendo-facil' ); ?>">&#128197;</button>
+							<input type="date" class="af-date-picker-native" data-target="af_guest_rental_end_date" aria-hidden="true" tabindex="-1" />
+						</span>
+					</td>
 				</tr>
 				<tr class="af-guest-link-field" hidden>
 					<th scope="row"><label for="af_guest_desired_price"><?php esc_html_e( 'Canon mensual (USD)', 'arriendo-facil' ); ?></label></th>
@@ -866,15 +878,22 @@ if ( $is_owner ) {
 											</button>
 										<?php endif; ?>
 										<?php if ( current_user_can( Arriendo_Facil_Tenancy::CAP ) && class_exists( 'Arriendo_Facil_AI_Doc_Analyzer' ) && Arriendo_Facil_AI_Doc_Analyzer::has_api_key() ) :
-											$ai_types   = isset( $guest_docs ) ? array_column( (array) $guest_docs, 'doc_type' ) : array();
-											$ai_enabled = in_array( 'cedula_papeleta', $ai_types, true ) && count( $ai_types ) >= 2;
+											$ai_types      = isset( $guest_docs ) ? array_column( (array) $guest_docs, 'doc_type' ) : array();
+											$is_foreign    = Arriendo_Facil_Guest::is_foreign_nationality( $guest->nationality ?? '' );
+											$ai_has_cedula = in_array( 'cedula_papeleta', $ai_types, true );
+											$ai_has_police = in_array( 'antecedentes_penales', $ai_types, true );
+											$ai_enabled    = $is_foreign
+												? ( $ai_has_cedula && $ai_has_police )
+												: $ai_has_cedula;
 										?>
 											<button type="button"
 												class="button af-btn af-btn--ghost af-btn--sm af-ai-analyze-docs"
 												data-guest-id="<?php echo esc_attr( $guest->id ); ?>"
 												data-guest-name="<?php echo esc_attr( trim( $guest->first_name . ' ' . $guest->last_name ) ); ?>"
 												data-doc-types="<?php echo esc_attr( wp_json_encode( $ai_types ) ); ?>"
-												<?php if ( ! $ai_enabled ) : ?>disabled title="<?php esc_attr_e( 'Sube la cédula y al menos un documento adicional para habilitar el análisis con IA.', 'arriendo-facil' ); ?>"<?php endif; ?>>
+												<?php if ( ! $ai_enabled ) : ?>disabled title="<?php echo esc_attr( Arriendo_Facil_Guest::is_foreign_nationality( $guest->nationality ?? '' )
+													? __( 'Sube la cédula/pasaporte y el récord policial para habilitar el análisis con IA.', 'arriendo-facil' )
+													: __( 'Sube la cédula para habilitar el análisis con IA.', 'arriendo-facil' ) ); ?>"<?php endif; ?>>
 												<?php esc_html_e( 'Analizar con IA', 'arriendo-facil' ); ?>
 											</button>
 										<?php endif; ?>
@@ -1045,6 +1064,20 @@ if ( $is_owner ) {
 </div>
 
 <style>
+/* ── Campo de fecha con picker nativo oculto ─────────── */
+.af-date-field { display: inline-flex; align-items: center; gap: 4px; position: relative; }
+.af-date-field input[type="text"] { min-width: 120px; }
+.af-date-picker-btn {
+	background: none; border: 1px solid var(--af-border, #d1dfe3); border-radius: 4px;
+	padding: 2px 6px; cursor: pointer; font-size: 15px; line-height: 1.6;
+	color: var(--af-text-muted, #8a9799);
+}
+.af-date-picker-btn:hover { border-color: var(--af-primary, #2f7d73); color: var(--af-primary, #2f7d73); }
+.af-date-picker-native {
+	position: absolute; right: 0; top: 0; width: 0; height: 0;
+	opacity: 0; pointer-events: none; border: none;
+}
+
 /* ── AI Doc Analyzer modal ───────────────────────────── */
 .af-ai-dialog { max-width: 540px; }
 

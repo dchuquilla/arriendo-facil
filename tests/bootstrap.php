@@ -163,26 +163,110 @@ if ( ! class_exists( 'WPDB_Stub' ) ) {
 		/** @var string Options table name. */
 		public $options = 'wp_options';
 
-		/** Silently accept inserts (used by AI log, etc.). */
+		/** Shorthand table name properties used by Plans. */
+		public string $posts    = 'wp_posts';
+		public string $postmeta = 'wp_postmeta';
+
+		/** Last insert ID — populated only for tracked tables. */
+		public int $insert_id = 0;
+
+		/**
+		 * In-memory row store for tracked tables.
+		 * Keyed by bare table name (without prefix), then by auto-increment ID.
+		 *
+		 * @var array<string, array<int, object>>
+		 */
+		private static array $_mem = array();
+		private static int   $_seq = 0;
+
+		/**
+		 * Tables whose data is tracked in memory so unit tests can query them
+		 * without a real database.  Only these tables are written to / read from
+		 * the in-memory store; every other table uses the original null/[] defaults
+		 * so that existing tests are not affected.
+		 */
+		private const TRACKED = array( 'af_organizations', 'af_organization_members', 'af_guests' );
+
+		/** Resets in-memory state between tests. */
+		public static function flush_mem(): void {
+			self::$_mem = array();
+			self::$_seq = 0;
+		}
+
+		private static function strip_prefix( string $table ): string {
+			return preg_replace( '/^wp_/', '', $table );
+		}
+
+		/** Accepts inserts for all tables; tracks rows for TRACKED tables. */
 		public function insert( $table, $data, $format = null ) {
+			$bare = self::strip_prefix( $table );
+			if ( in_array( $bare, self::TRACKED, true ) ) {
+				// Use caller-supplied id when present (e.g. seeding test data);
+				// otherwise generate one.
+				if ( isset( $data['id'] ) && (int) $data['id'] > 0 ) {
+					$id = (int) $data['id'];
+					if ( $id >= self::$_seq ) {
+						self::$_seq = $id; // keep sequence above any seeded value
+					}
+				} else {
+					$id         = ++self::$_seq;
+					$data['id'] = $id;
+				}
+				self::$_mem[ $bare ][ $id ] = (object) $data;
+				$this->insert_id            = $id;
+			}
 			return 1;
 		}
 
-		/** Minimal prepare stub – returns the query string as-is. */
+		/** Minimal prepare stub – substitutes placeholders with actual values. */
 		public function prepare( $query, ...$args ) {
 			return vsprintf( str_replace( array( '%d', '%f' ), '%s', $query ), $args );
 		}
 
+		/** Returns the first matching row from the in-memory store, or null. */
 		public function get_row( $query ) {
-			return null;
+			$rows = $this->_query_mem( (string) $query );
+			return $rows ? $rows[0] : null;
 		}
 
+		/** Returns all matching rows from the in-memory store, or []. */
 		public function get_results( $query ) {
-			return array();
+			return $this->_query_mem( (string) $query );
 		}
 
+		/** Updates matching rows in TRACKED tables; returns 1 for untracked tables. */
 		public function update( $table, $data, $where, $format = null, $where_format = null ) {
-			return 1;
+			$bare = self::strip_prefix( $table );
+			if ( ! in_array( $bare, self::TRACKED, true ) || ! isset( self::$_mem[ $bare ] ) ) {
+				return 1;
+			}
+			$count = 0;
+			foreach ( self::$_mem[ $bare ] as $id => &$row ) {
+				if ( $this->_matches_array( $row, $where ) ) {
+					foreach ( $data as $k => $v ) {
+						$row->$k = $v;
+					}
+					++$count;
+				}
+			}
+			unset( $row );
+			return $count;
+		}
+
+		/** Deletes matching rows from TRACKED tables; returns 0 for untracked tables. */
+		public function delete( $table, $where, $format = null ) {
+			$bare = self::strip_prefix( $table );
+			if ( ! in_array( $bare, self::TRACKED, true ) || ! isset( self::$_mem[ $bare ] ) ) {
+				return 0;
+			}
+			$count = 0;
+			foreach ( self::$_mem[ $bare ] as $id => $row ) {
+				if ( $this->_matches_array( $row, $where ) ) {
+					unset( self::$_mem[ $bare ][ $id ] );
+					++$count;
+				}
+			}
+			return $count;
 		}
 
 		public function get_var( $query ) {
@@ -201,9 +285,93 @@ if ( ! class_exists( 'WPDB_Stub' ) ) {
 			return 1;
 		}
 
-		/** Shorthand table name properties used by Plans. */
-		public string $posts    = 'wp_posts';
-		public string $postmeta = 'wp_postmeta';
+		// ── Private helpers ────────────────────────────────────────────────────
+
+		/**
+		 * Parses a prepared SELECT query and returns matching rows from the
+		 * in-memory store.  Only works for TRACKED tables and simple
+		 * "col = val [AND col != val]" WHERE clauses — sufficient for all org
+		 * helper queries.
+		 */
+		private function _query_mem( string $sql ): array {
+			// Extract: FROM <table> WHERE <conditions> [ORDER|LIMIT|end]
+			if ( ! preg_match(
+				'/\bFROM\s+`?(\w+)`?\s+WHERE\s+(.+?)(?:\s+ORDER\s+BY|\s+LIMIT|\s*;?\s*$)/is',
+				$sql,
+				$m
+			) ) {
+				return array();
+			}
+
+			$bare = self::strip_prefix( $m[1] );
+			if ( ! in_array( $bare, self::TRACKED, true ) || ! isset( self::$_mem[ $bare ] ) ) {
+				return array();
+			}
+
+			// Determine which columns to return.
+			$select_col = null;
+			if ( preg_match( '/^SELECT\s+(\w+)\s+FROM/i', $sql, $sm ) && '*' !== $sm[1] ) {
+				$select_col = $sm[1];
+			}
+
+			$results = array();
+			foreach ( self::$_mem[ $bare ] as $row ) {
+				if ( $this->_eval_where( $row, trim( $m[2] ) ) ) {
+					if ( null !== $select_col ) {
+						$r                = new \stdClass();
+						$r->$select_col   = $row->$select_col ?? null;
+						$results[]        = $r;
+					} else {
+						$results[] = $row;
+					}
+				}
+			}
+			return $results;
+		}
+
+		/** Checks all key=val pairs in an array against a row object. */
+		private function _matches_array( object $row, array $where ): bool {
+			foreach ( $where as $col => $val ) {
+				if ( ! property_exists( $row, $col ) || (string) $row->$col !== (string) $val ) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/**
+		 * Evaluates a simple WHERE clause string against a row object.
+		 * Supports: col = val, col = 'val', col != val, col != 'val',
+		 * joined by AND.
+		 */
+		private function _eval_where( object $row, string $where ): bool {
+			$parts = preg_split( '/\s+AND\s+/i', $where );
+			foreach ( $parts as $part ) {
+				$part = trim( $part );
+				// col != 'val'
+				if ( preg_match( "/(\w+)\s*!=\s*'([^']*)'/", $part, $c ) ) {
+					if ( property_exists( $row, $c[1] ) && (string) $row->{$c[1]} === $c[2] ) {
+						return false;
+					}
+				// col != val (no quotes)
+				} elseif ( preg_match( '/(\w+)\s*!=\s*(\S+)/', $part, $c ) ) {
+					if ( property_exists( $row, $c[1] ) && (string) $row->{$c[1]} === $c[2] ) {
+						return false;
+					}
+				// col = 'val'
+				} elseif ( preg_match( "/(\w+)\s*=\s*'([^']*)'/", $part, $c ) ) {
+					if ( ! property_exists( $row, $c[1] ) || (string) $row->{$c[1]} !== $c[2] ) {
+						return false;
+					}
+				// col = val (no quotes)
+				} elseif ( preg_match( '/(\w+)\s*=\s*(\S+)/', $part, $c ) ) {
+					if ( ! property_exists( $row, $c[1] ) || (string) $row->{$c[1]} !== $c[2] ) {
+						return false;
+					}
+				}
+			}
+			return true;
+		}
 	}
 }
 
@@ -247,6 +415,7 @@ if ( ! function_exists( 'get_user_meta' ) ) {
 		return $GLOBALS['af_test_user_meta'][ (int) $user_id ][ $key ] ?? '';
 	}
 }
+
 
 if ( ! function_exists( 'wp_delete_attachment' ) ) {
 	function wp_delete_attachment( $id, $force = false ) {
@@ -681,6 +850,9 @@ if ( ! function_exists( 'wp_unschedule_event' ) ) {
 // Plan classes — loaded centrally so every test file sees the real implementation.
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-plan-billing.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-plans.php';
+
+// Organization helper (Sprint 3).
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-organization.php';
 
 // Load classes under test.
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ai-service.php';

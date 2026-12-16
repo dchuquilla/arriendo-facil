@@ -286,6 +286,79 @@ class Arriendo_Facil_Activator {
 	}
 
 	/**
+	 * Ensures the organization roles exist with appropriate capabilities.
+	 *
+	 * - `af_org_admin`  : Gestor Empresarial — full property-management caps
+	 *                     plus org-level management caps.
+	 * - `af_org_member` : Team member — standard property-management caps
+	 *                     scoped to their own data inside the org.
+	 *
+	 * @return void
+	 */
+	public static function ensure_org_roles() {
+		// ── af_org_admin ──────────────────────────────────────────────────────
+		if ( ! get_role( Arriendo_Facil_Organization::ROLE_ORG_ADMIN ) ) {
+			add_role(
+				Arriendo_Facil_Organization::ROLE_ORG_ADMIN,
+				__( 'Gestor Empresarial', 'arriendo-facil' ),
+				array( 'read' => true )
+			);
+		}
+
+		$org_admin_caps = array(
+			'read',
+			'upload_files',
+			'edit_posts',
+			'edit_published_posts',
+			'publish_posts',
+			'delete_posts',
+			'af_view_billing',
+			Arriendo_Facil_Tenancy::CAP,
+			'af_manage_organization',
+			'af_manage_org_members',
+		);
+
+		$role = get_role( Arriendo_Facil_Organization::ROLE_ORG_ADMIN );
+		if ( $role instanceof WP_Role ) {
+			foreach ( $org_admin_caps as $cap ) {
+				if ( ! $role->has_cap( $cap ) ) {
+					$role->add_cap( $cap );
+				}
+			}
+		}
+
+		// ── af_org_member ─────────────────────────────────────────────────────
+		if ( ! get_role( Arriendo_Facil_Organization::ROLE_ORG_MEMBER ) ) {
+			add_role(
+				Arriendo_Facil_Organization::ROLE_ORG_MEMBER,
+				__( 'Miembro del Equipo', 'arriendo-facil' ),
+				array( 'read' => true )
+			);
+		}
+
+		$org_member_caps = array(
+			'read',
+			'upload_files',
+			'edit_posts',
+			'edit_published_posts',
+			'publish_posts',
+			'delete_posts',
+			'af_view_billing',
+			Arriendo_Facil_Tenancy::CAP,
+			'af_org_member_access',
+		);
+
+		$role = get_role( Arriendo_Facil_Organization::ROLE_ORG_MEMBER );
+		if ( $role instanceof WP_Role ) {
+			foreach ( $org_member_caps as $cap ) {
+				if ( ! $role->has_cap( $cap ) ) {
+					$role->add_cap( $cap );
+				}
+			}
+		}
+	}
+
+	/**
 	 * Runs on plugin activation.
 	 *
 	 * Creates custom database tables for leases, cleaning services,
@@ -297,6 +370,7 @@ class Arriendo_Facil_Activator {
 
 		self::ensure_tenant_role();
 		self::ensure_owner_role();
+		self::ensure_org_roles();
 
 		global $wpdb;
 		$charset_collate = $wpdb->get_charset_collate();
@@ -1041,6 +1115,34 @@ class Arriendo_Facil_Activator {
 				KEY idx_event (event),
 				KEY idx_created_at (created_at),
 				KEY idx_ip_address (ip_address)
+			) $charset_collate;",
+
+			// ── Sprint 3: Empresarial organization model ─────────────────────
+
+			"CREATE TABLE IF NOT EXISTS {$wpdb->prefix}af_organizations (
+				id              BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+				owner_user_id   BIGINT(20) UNSIGNED NOT NULL COMMENT 'wp_users.ID del Gestor Empresarial',
+				name            VARCHAR(190) NOT NULL,
+				company_name    VARCHAR(190) NOT NULL DEFAULT '',
+				status          VARCHAR(20)  NOT NULL DEFAULT 'active' COMMENT 'active | suspended | cancelled',
+				created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+				PRIMARY KEY (id),
+				UNIQUE KEY uniq_owner (owner_user_id),
+				KEY idx_status (status)
+			) $charset_collate;",
+
+			"CREATE TABLE IF NOT EXISTS {$wpdb->prefix}af_organization_members (
+				id               BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+				organization_id  BIGINT(20) UNSIGNED NOT NULL,
+				user_id          BIGINT(20) UNSIGNED NOT NULL,
+				role             VARCHAR(20)  NOT NULL DEFAULT 'member' COMMENT 'admin | member',
+				status           VARCHAR(20)  NOT NULL DEFAULT 'active' COMMENT 'active | pending | inactive',
+				joined_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				PRIMARY KEY (id),
+				UNIQUE KEY uniq_active_user (user_id, status),
+				KEY idx_org_status (organization_id, status),
+				KEY idx_role (role)
 			) $charset_collate;",
 		);
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';

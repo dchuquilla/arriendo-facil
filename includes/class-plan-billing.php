@@ -28,9 +28,11 @@ class Arriendo_Facil_Plan_Billing {
 	const META_FREE_TRIAL_EXPIRES = 'af_free_trial_expires';
 	const META_SUSPENDED         = 'af_account_suspended';
 	const OPT_WHATSAPP           = 'af_plan_whatsapp';
+	const OPT_QR                 = 'af_plan_qr';
 	const CRON                   = 'af_plan_billing_daily';
 	const WA_ACTION              = 'af_plan_whatsapp';
 	const FREE_TRIAL_DAYS        = 30;
+	const QR_MAX_BYTES           = 512000; // 500 KB
 
 	/** Último día del mes admitido como día de cobro: así todos los meses lo tienen. */
 	const MAX_DAY = 28;
@@ -45,6 +47,7 @@ class Arriendo_Facil_Plan_Billing {
 		add_action( 'admin_post_' . self::WA_ACTION, array( $this, 'redirect_to_whatsapp' ) );
 		add_action( 'wp_ajax_af_plan_renew', array( $this, 'ajax_renew' ) );
 		add_action( 'wp_ajax_af_plan_save_whatsapp', array( $this, 'ajax_save_whatsapp' ) );
+		add_action( 'wp_ajax_af_plan_save_qr', array( $this, 'ajax_save_qr' ) );
 
 		add_action( 'admin_post_nopriv_af_enterprise_demo_wa', array( $this, 'redirect_enterprise_demo' ) );
 		add_action( 'admin_post_nopriv_af_payment_proof_wa', array( $this, 'redirect_payment_proof_wa' ) );
@@ -827,7 +830,9 @@ class Arriendo_Facil_Plan_Billing {
 		);
 
 		nocache_headers();
-		header( 'Referrer-Policy: no-referrer' );
+		if ( ! headers_sent() ) {
+			header( 'Referrer-Policy: no-referrer' );
+		}
 		wp_redirect( 'https://wa.me/' . $number . '?text=' . rawurlencode( $text ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- fixed host, digits-only number.
 		exit;
 	}
@@ -923,6 +928,65 @@ class Arriendo_Facil_Plan_Billing {
 	}
 
 	/* ------------------------------------------------------------------
+	 * QR de pago
+	 * ------------------------------------------------------------------ */
+
+	/**
+	 * Base64-encoded data for the payment QR image.
+	 *
+	 * Uses the value stored by the Super Admin, or falls back to the static
+	 * plugin asset if no image has been uploaded yet.
+	 *
+	 * @return string Base64 string (empty when no image is available).
+	 */
+	public static function qr_data() {
+		$stored = (string) get_option( self::OPT_QR, '' );
+		if ( '' !== $stored ) {
+			return $stored;
+		}
+
+		// Fallback: bundled static image (shipped with the plugin).
+		$path = defined( 'ARRIENDO_FACIL_PLUGIN_DIR' ) ? ARRIENDO_FACIL_PLUGIN_DIR . 'assets/images/qr-de-una.png' : '';
+		if ( '' !== $path && file_exists( $path ) ) {
+			return base64_encode( file_get_contents( $path ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		}
+
+		return '';
+	}
+
+	/**
+	 * Admin AJAX: upload a new QR image.
+	 * Accepts PNG, JPG or GIF up to QR_MAX_BYTES. Stores base64 in an option.
+	 */
+	public function ajax_save_qr() {
+		check_ajax_referer( Arriendo_Facil_Plans::NONCE, 'nonce' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permiso denegado.', 'arriendo-facil' ) ), 403 );
+		}
+
+		$file = isset( $_FILES['qr_image'] ) ? $_FILES['qr_image'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- binary upload; sanitized via getimagesize.
+		if ( ! $file || UPLOAD_ERR_OK !== (int) ( $file['error'] ?? -1 ) ) {
+			wp_send_json_error( array( 'message' => __( 'Debes subir una imagen válida.', 'arriendo-facil' ) ), 400 );
+		}
+
+		// Magic-byte MIME validation — does not trust the browser-supplied type.
+		$info = @getimagesize( $file['tmp_name'] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		if ( ! $info || ! in_array( $info['mime'], array( 'image/png', 'image/jpeg', 'image/gif' ), true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Solo se aceptan imágenes PNG, JPG o GIF.', 'arriendo-facil' ) ), 400 );
+		}
+
+		if ( (int) $file['size'] > self::QR_MAX_BYTES ) {
+			wp_send_json_error( array( 'message' => __( 'La imagen no puede superar 500 KB.', 'arriendo-facil' ) ), 400 );
+		}
+
+		$data = base64_encode( file_get_contents( $file['tmp_name'] ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		update_option( self::OPT_QR, $data, false );
+
+		wp_send_json_success( array( 'message' => __( 'QR de pago actualizado.', 'arriendo-facil' ) ) );
+	}
+
+	/* ------------------------------------------------------------------
 	 * Acciones públicas (sin login) para WhatsApp
 	 * ------------------------------------------------------------------ */
 
@@ -953,7 +1017,9 @@ class Arriendo_Facil_Plan_Billing {
 		$text = __( 'Hola, me interesa el Plan Empresarial de ArriendoFácil. Me gustaría obtener más información y agendar una demo.', 'arriendo-facil' );
 
 		nocache_headers();
-		header( 'Referrer-Policy: no-referrer' );
+		if ( ! headers_sent() ) {
+			header( 'Referrer-Policy: no-referrer' );
+		}
 		wp_redirect( 'https://wa.me/' . $number . '?text=' . rawurlencode( $text ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- fixed host, digits-only number.
 		exit;
 	}
@@ -1002,7 +1068,9 @@ class Arriendo_Facil_Plan_Billing {
 		);
 
 		nocache_headers();
-		header( 'Referrer-Policy: no-referrer' );
+		if ( ! headers_sent() ) {
+			header( 'Referrer-Policy: no-referrer' );
+		}
 		wp_redirect( 'https://wa.me/' . $number . '?text=' . rawurlencode( $text ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- fixed host, digits-only number.
 		exit;
 	}

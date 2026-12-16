@@ -184,10 +184,7 @@ $plan_lines = static function ( array $definition ) use ( $feature_lbls ) {
 	$af_qr_plan = ( 'empresarial' === $current || ( $request && 'empresarial' === $request['plan'] ) )
 		? 'empresarial'
 		: 'basic';
-	$af_qr_path = ARRIENDO_FACIL_PLUGIN_DIR . 'assets/images/qr-de-una.png';
-	$af_qr_data = $managed && file_exists( $af_qr_path )
-		? base64_encode( file_get_contents( $af_qr_path ) ) // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode,WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		: '';
+	$af_qr_data = $managed ? Arriendo_Facil_Plan_Billing::qr_data() : '';
 	// Abrir automáticamente si aún no han pagado o tienen una solicitud pendiente.
 	$af_qr_open = 'free' === $current || ( $request && in_array( $request['plan'], array( 'basic', 'empresarial' ), true ) );
 	if ( $af_qr_data ) :

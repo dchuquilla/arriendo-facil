@@ -441,23 +441,48 @@ Todos los pendientes están resueltos. Esta sección resume las decisiones final
 
 ### Sprint 2 — Flujo de pago con QR y WhatsApp
 
-**Objetivo:** implementar el flujo de cobro manual asistido por WhatsApp.
+**Objetivo:** implementar el flujo de cobro manual asistido por WhatsApp para todos los planes, incluyendo el flujo de contacto del Plan Empresarial.
 
-**Funcionalidad:**
-- [ ] Alerta en el panel al acercarse/vencer el período Free o el ciclo mensual Profesional
-- [ ] Display del **QR de pago** — imagen estática subida por el Super Admin desde su configuración (el banco o plataforma de pago genera el QR real; si cambia la cuenta, el admin sube uno nuevo)
-- [ ] Configuración del Super Admin: campo para subir/reemplazar la imagen del QR y el número de WhatsApp global
-- [ ] Mensaje prearmado para WhatsApp al número configurado globalmente: nombre del usuario, correo y plan solicitado (o indicando que es el pago mensual)
-- [ ] Recordatorio automático para gestores Profesionales próximos al vencimiento del ciclo mensual
-- [ ] **Panel del Super Admin — seguimiento de pagos:** listado de todos los gestores con campos: nombre, correo, plan activo, estado (activo / próximo a vencer / vencido / suspendido), fecha de vencimiento, último pago registrado. Filtros: por estado y por plan
+**Funcionalidad — Plan Free y Profesional (QR + comprobante):**
+- [x] Alerta en el panel al acercarse/vencer el período Free o el ciclo mensual Profesional (cron diario + heartbeat)
+- [x] Display del **QR de pago** en la pantalla "Mi plan" — mostrado automáticamente cuando el plan está por vencer o ya venció
+- [ ] **QR configurable por el Super Admin:** campo para subir/reemplazar la imagen del QR desde el panel (banco o Deuna genera el QR real; si cambia la cuenta, el admin sube uno nuevo). Almacenado como opción, embebido inline (no URL pública) para evitar hotlinking
+- [x] Configuración del Super Admin: número de WhatsApp global — guardado en opción, nunca expuesto en HTML
+- [x] Mensaje prearmado para WhatsApp: nombre del usuario, correo, plan solicitado y monto. Enviado vía endpoint seguro con nonce + rate limiting (máx. 10/hora/usuario)
+- [x] Endpoint público para comprobante de nuevo registro Profesional (`redirect_payment_proof_wa`): lleva nombre, correo y plan al mensaje de WhatsApp
+- [x] Recordatorio automático para gestores Profesionales próximos al vencimiento (7, 3, 1 días y el día del vencimiento) — correo + alerta en panel
+- [x] Período de gracia de 3 días tras el vencimiento — estado `due` antes de pasar a Free
+- [x] **Renovación con un clic desde el panel Super Admin:** botón "Renovar 1 mes" por gestor, con protección anti-doble-clic (verifica `expires` antes de renovar)
+
+**Funcionalidad — Plan Empresarial (contacto y activación manual):**
+- [x] CTA "Mejorar a Empresarial" desde la pantalla "Mi plan" abre WhatsApp con mensaje prearmado solicitando demo/cotización (endpoint `redirect_enterprise_demo`)
+- [x] Endpoint público para interesados nuevos desde landing page — rate limiting por IP (máx. 5/hora) + nonce
+- [ ] **Panel Super Admin — panel de seguimiento de pagos:** filtros por estado (activo / próximo a vencer / vencido / suspendido) y por plan. Permite identificar rápidamente gestores con pagos pendientes o suspendidos
+- [x] El Super Admin puede cambiar el plan de cualquier gestor (incluyendo activar Empresarial) directamente desde el panel de gestores — el cambio aplica inmediatamente vía `ajax_set_plan` y dispara el hook `af_plan_changed`
+
+> **Nota sobre Empresarial:** la activación del plan Empresarial cambia el plan del usuario a `empresarial` (habilitando propiedades ilimitadas y todas las funciones). La creación de la organización (tabla `af_organizations`, invitación de miembros) es una capa adicional que se implementa en Sprint 3–4 y no es necesaria para que el plan esté activo.
 
 **Diseño:**
-- [ ] Pantalla de pago clara: QR prominente, instrucciones de WhatsApp en pasos numerados simples
+- [x] Pantalla "Mi plan": sección de renovación con anillo de días, estado visual (ok/soon/due/lapsed) y botón de WhatsApp
+- [x] QR expandible con lightbox al hacer clic — teclado y mouse compatibles
+- [ ] Campo de upload de QR en el panel Super Admin con preview inmediato
+
+**Seguridad:**
+- [x] El número de WhatsApp nunca se imprime en HTML ni en JS — solo se usa en la redirección del servidor
+- [x] Rate limiting en todos los endpoints de WhatsApp (nonce + transient por usuario/IP)
+- [ ] Validación MIME del QR subido (magic bytes, no solo extensión) — solo PNG/JPG/GIF, máx. 500 KB
 
 **Testing:**
-- [ ] Test: alerta aparece correctamente antes del vencimiento
-- [ ] Test: el link de WhatsApp incluye el mensaje correcto con los datos del usuario
-- [ ] Test: el panel del Super Admin refleja correctamente el estado de cada gestor
+- [x] Test: estado de cuenta suspendida (Sprint 1)
+- [ ] Test: `ajax_save_qr` requiere permisos de admin
+- [ ] Test: `ajax_save_qr` rechaza MIME inválido y archivos oversized
+- [ ] Test: `qr_data()` retorna vacío sin configuración, retorna datos guardados con opción
+- [ ] Test: `ajax_save_whatsapp` valida número y requiere admin
+- [ ] Test: `ajax_renew` requiere admin y aplica renovación correctamente
+- [ ] Test: `redirect_to_whatsapp` valida nonce y aplica rate limiting
+- [ ] Test: `redirect_enterprise_demo` aplica rate limiting por IP
+- [ ] Test: `redirect_payment_proof_wa` arma el mensaje correcto con nombre/correo/plan
+- [ ] Test: el panel del Super Admin refleja correctamente el estado de cada gestor (`admin_row`)
 
 ---
 

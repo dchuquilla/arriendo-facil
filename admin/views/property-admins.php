@@ -289,12 +289,57 @@ $totals_platform = array(
 		<span style="color:#647579;"><?php esc_html_e( 'Nunca se muestra a los gestores: solo se usa al abrir WhatsApp desde "Mi plan".', 'arriendo-facil' ); ?></span>
 	</div>
 
+	<div class="af-plan-qr-upload">
+		<strong><?php esc_html_e( 'QR de pago', 'arriendo-facil' ); ?></strong>
+		<?php $qr_exists = '' !== Arriendo_Facil_Plan_Billing::qr_data(); ?>
+		<div class="af-plan-qr-upload__row">
+			<label class="button af-btn af-btn--ghost" for="af-plan-qr-input">
+				<?php $qr_exists ? esc_html_e( 'Reemplazar imagen', 'arriendo-facil' ) : esc_html_e( 'Subir imagen QR', 'arriendo-facil' ); ?>
+			</label>
+			<input type="file" id="af-plan-qr-input" accept="image/png,image/jpeg,image/gif" class="screen-reader-text" aria-label="<?php esc_attr_e( 'Imagen QR de pago (PNG, JPG o GIF, máx. 500 KB)', 'arriendo-facil' ); ?>" />
+			<span id="af-plan-qr-status">
+				<?php if ( $qr_exists ) : ?>
+					<span class="af-pill af-pill--success"><?php esc_html_e( 'Imagen cargada', 'arriendo-facil' ); ?></span>
+				<?php else : ?>
+					<span class="af-pill"><?php esc_html_e( 'Sin imagen', 'arriendo-facil' ); ?></span>
+				<?php endif; ?>
+			</span>
+		</div>
+		<div id="af-plan-qr-preview" style="margin-top:8px; display:none;">
+			<img id="af-plan-qr-img" src="" alt="<?php esc_attr_e( 'Vista previa del QR', 'arriendo-facil' ); ?>" style="max-width:120px; border-radius:6px;" />
+			<button type="button" class="button af-btn af-btn--primary" id="af-plan-qr-save" style="vertical-align:top; margin-left:8px;"><?php esc_html_e( 'Guardar QR', 'arriendo-facil' ); ?></button>
+		</div>
+		<p class="description"><?php esc_html_e( 'El banco o plataforma de pago genera el QR real. Si cambia la cuenta bancaria, sube un nuevo QR. Se muestra en la pantalla "Mi plan" de cada gestor.', 'arriendo-facil' ); ?></p>
+	</div>
+
 	<div class="af-section">
 		<header class="af-section__header">
 			<div>
 				<h2 class="af-section__title"><?php esc_html_e( 'Licencias existentes', 'arriendo-facil' ); ?></h2>
 			</div>
 		</header>
+
+		<div class="af-padmins-filters" role="search" aria-label="<?php esc_attr_e( 'Filtros de gestores', 'arriendo-facil' ); ?>">
+			<label class="af-padmins-filters__label" for="af-filter-plan"><?php esc_html_e( 'Plan:', 'arriendo-facil' ); ?>
+				<select id="af-filter-plan" class="af-padmins-filter-select">
+					<option value=""><?php esc_html_e( 'Todos los planes', 'arriendo-facil' ); ?></option>
+					<?php foreach ( Arriendo_Facil_Plans::definitions() as $plan_key => $plan_def ) : ?>
+						<option value="<?php echo esc_attr( $plan_key ); ?>"><?php echo esc_html( $plan_def['label'] ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</label>
+			<label class="af-padmins-filters__label" for="af-filter-status"><?php esc_html_e( 'Estado:', 'arriendo-facil' ); ?>
+				<select id="af-filter-status" class="af-padmins-filter-select">
+					<option value=""><?php esc_html_e( 'Todos los estados', 'arriendo-facil' ); ?></option>
+					<option value="active"><?php esc_html_e( 'Activo', 'arriendo-facil' ); ?></option>
+					<option value="soon"><?php esc_html_e( 'Próximo a vencer', 'arriendo-facil' ); ?></option>
+					<option value="due"><?php esc_html_e( 'Vencido (en gracia)', 'arriendo-facil' ); ?></option>
+					<option value="lapsed"><?php esc_html_e( 'Venció → Free', 'arriendo-facil' ); ?></option>
+					<option value="suspended"><?php esc_html_e( 'Suspendido', 'arriendo-facil' ); ?></option>
+				</select>
+			</label>
+			<span id="af-padmins-filter-count" class="af-padmins-filters__count" aria-live="polite"></span>
+		</div>
 
 		<table class="wp-list-table widefat fixed striped af-data-table">
 			<thead>
@@ -330,7 +375,20 @@ $totals_platform = array(
 						);
 						$badge = isset( $doc_badges[ $row['doc_status'] ] ) ? $doc_badges[ $row['doc_status'] ] : $doc_badges['pendiente'];
 						?>
-						<tr class="af-padmin-row">
+						<?php
+						// Determine billing state for filter data attribute.
+						$snap_for_filter  = Arriendo_Facil_Plan_Billing::snapshot( (int) $admin_user->ID );
+						$is_suspended_row = Arriendo_Facil_Plan_Billing::is_suspended( (int) $admin_user->ID );
+						if ( $is_suspended_row ) {
+							$billing_state_filter = 'suspended';
+						} elseif ( ! $snap_for_filter['paid'] && $snap_for_filter['prev'] ) {
+							$billing_state_filter = 'lapsed';
+						} else {
+							$billing_state_filter = $snap_for_filter['state'] ?? 'active';
+						}
+						$row_plan_for_filter = Arriendo_Facil_Plans::get_plan( (int) $admin_user->ID );
+						?>
+						<tr class="af-padmin-row" data-plan="<?php echo esc_attr( $row_plan_for_filter ); ?>" data-billing-state="<?php echo esc_attr( $billing_state_filter ); ?>">
 							<td data-label="<?php esc_attr_e( 'Gestor', 'arriendo-facil' ); ?>">
 								<strong><?php echo esc_html( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?></strong><br />
 								<span style="color:#666;"><?php echo esc_html( $admin_user->user_email ); ?></span>
@@ -866,15 +924,124 @@ $totals_platform = array(
 
 <script>
 (function () {
+	var NONCE = <?php echo wp_json_encode( wp_create_nonce( Arriendo_Facil_Plans::NONCE ) ); ?>;
+	var AJAXURL = <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>;
+
+	/* ── Paginate + Filter ──────────────────────────────────────── */
+	function getActiveRows() {
+		return document.querySelectorAll('.af-padmin-row:not(.af-row--hidden)');
+	}
+	function applyFilters() {
+		var plan   = document.getElementById('af-filter-plan')   ? document.getElementById('af-filter-plan').value   : '';
+		var status = document.getElementById('af-filter-status') ? document.getElementById('af-filter-status').value : '';
+		var rows   = document.querySelectorAll('.af-padmin-row');
+		var visible = 0;
+		rows.forEach(function(row) {
+			var planMatch   = !plan   || row.dataset.plan         === plan;
+			var statusMatch = !status || row.dataset.billingState === status;
+			if (planMatch && statusMatch) {
+				row.classList.remove('af-row--hidden');
+				visible++;
+			} else {
+				row.classList.add('af-row--hidden');
+			}
+		});
+		var countEl = document.getElementById('af-padmins-filter-count');
+		if (countEl) {
+			countEl.textContent = (plan || status)
+				? visible + ' <?php echo esc_js( __( 'resultado(s)', 'arriendo-facil' ) ); ?>'
+				: '';
+		}
+		if (typeof window.afPaginate === 'function') {
+			window.afPaginate('af-padmins-tbody', 'af-padmins-pagination', '.af-padmin-row:not(.af-row--hidden)');
+		}
+	}
+
+	function initFilters() {
+		['af-filter-plan', 'af-filter-status'].forEach(function(id) {
+			var el = document.getElementById(id);
+			if (el) { el.addEventListener('change', applyFilters); }
+		});
+	}
+
 	function init() {
+		initFilters();
 		if (typeof window.afPaginate === 'function') {
 			window.afPaginate('af-padmins-tbody', 'af-padmins-pagination', '.af-padmin-row');
 		}
 	}
+
+	/* ── QR upload ──────────────────────────────────────────────── */
+	function initQrUpload() {
+		var input   = document.getElementById('af-plan-qr-input');
+		var preview = document.getElementById('af-plan-qr-preview');
+		var img     = document.getElementById('af-plan-qr-img');
+		var saveBtn = document.getElementById('af-plan-qr-save');
+		var status  = document.getElementById('af-plan-qr-status');
+		if (!input || !preview || !img || !saveBtn) { return; }
+
+		input.addEventListener('change', function() {
+			var file = input.files[0];
+			if (!file) { return; }
+			var reader = new FileReader();
+			reader.onload = function(e) {
+				img.src = e.target.result;
+				preview.style.display = '';
+			};
+			reader.readAsDataURL(file);
+		});
+
+		saveBtn.addEventListener('click', function() {
+			var file = input.files[0];
+			if (!file) { return; }
+			saveBtn.disabled = true;
+			saveBtn.textContent = '<?php echo esc_js( __( 'Guardando…', 'arriendo-facil' ) ); ?>';
+			var fd = new FormData();
+			fd.append('action',    'af_plan_save_qr');
+			fd.append('nonce',     NONCE);
+			fd.append('qr_image',  file, file.name);
+			fetch(AJAXURL, { method: 'POST', body: fd })
+				.then(function(r){ return r.json(); })
+				.then(function(res) {
+					saveBtn.disabled = false;
+					saveBtn.textContent = '<?php echo esc_js( __( 'Guardar QR', 'arriendo-facil' ) ); ?>';
+					if (res && res.success) {
+						if (status) {
+							status.innerHTML = '<span class="af-pill af-pill--success"><?php echo esc_js( __( 'Imagen cargada', 'arriendo-facil' ) ); ?></span>';
+						}
+						if (typeof window.afNotify === 'function') {
+							window.afNotify(res.data.message, 'success');
+						}
+					} else {
+						if (typeof window.afNotify === 'function') {
+							window.afNotify((res && res.data && res.data.message) ? res.data.message : '<?php echo esc_js( __( 'Error al guardar.', 'arriendo-facil' ) ); ?>');
+						}
+					}
+				})
+				.catch(function() {
+					saveBtn.disabled = false;
+					saveBtn.textContent = '<?php echo esc_js( __( 'Guardar QR', 'arriendo-facil' ) ); ?>';
+					if (typeof window.afNotify === 'function') {
+						window.afNotify('<?php echo esc_js( __( 'Error de red.', 'arriendo-facil' ) ); ?>');
+					}
+				});
+		});
+	}
+
 	if (document.readyState === 'loading') {
-		document.addEventListener('DOMContentLoaded', init);
+		document.addEventListener('DOMContentLoaded', function() { init(); initQrUpload(); });
 	} else {
 		init();
+		initQrUpload();
 	}
 }());
 </script>
+<style>
+.af-padmins-filters { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:12px; }
+.af-padmins-filters__label { display:flex; align-items:center; gap:6px; font-size:13px; }
+.af-padmins-filter-select { min-width:160px; }
+.af-padmins-filters__count { font-size:12px; color:#647579; }
+.af-row--hidden { display:none !important; }
+.af-plan-qr-upload { margin:12px 0 20px; display:flex; flex-direction:column; gap:8px; }
+.af-plan-qr-upload__row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+</style>

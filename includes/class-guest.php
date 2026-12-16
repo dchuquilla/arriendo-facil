@@ -345,7 +345,6 @@ class Arriendo_Facil_Guest {
 	 */
 	public static function upload_guest_documents( $guest_id, &$raw_bytes_out = array() ) {
 		$fields = array(
-			'guest_garantia_alicuota_pdf'    => 'garantia_alicuota',
 			'guest_cedula_papeleta_pdf'      => 'cedula_papeleta',
 			'guest_certificado_bancario_pdf' => 'certificado_bancario',
 			'guest_certificado_laboral_pdf'  => 'certificado_laboral',

@@ -149,7 +149,6 @@ $guest_doc_labels = array_merge(
 	array(
 		'certificado_laboral'  => __( 'Certificado laboral', 'arriendo-facil' ),
 		'certificado_bancario' => __( 'Certificado bancario', 'arriendo-facil' ),
-		'garantia_alicuota'    => __( 'Garantía y alícuota', 'arriendo-facil' ),
 	)
 );
 

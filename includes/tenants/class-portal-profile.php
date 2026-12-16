@@ -71,8 +71,7 @@ class Arriendo_Facil_Portal_Profile {
 	public static function document_types( $guest_id ) {
 		return array_merge(
 			Arriendo_Facil_Document_Verification::required_document_types( $guest_id ),
-			Arriendo_Facil_Document_Verification::income_proof_types(),
-			array( 'garantia_alicuota' => __( 'Garantía / alícuota', 'arriendo-facil' ) )
+			Arriendo_Facil_Document_Verification::income_proof_types()
 		);
 	}
 

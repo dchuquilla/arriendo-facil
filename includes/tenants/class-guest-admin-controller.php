@@ -264,6 +264,8 @@ class Arriendo_Facil_Guest_Admin_Controller {
 		if ( $reactivate_id ) {
 			$guest_row['deleted_at'] = null;
 			$guest_row['deleted_by'] = null;
+			$guest_row['created_at'] = current_time( 'mysql' ); // Aparece al tope de la lista ordenada por recientes.
+			$guest_formats[]         = '%s';
 			$guest_formats[]         = '%s';
 			$guest_formats[]         = '%s';
 			$inserted                = false !== $wpdb->update( $wpdb->prefix . 'af_guests', $guest_row, array( 'id' => $reactivate_id ), $guest_formats, array( '%d' ) );

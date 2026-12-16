@@ -1,3 +1,10 @@
+# Las imágenes públicas del plugin se sirven directamente por el servidor web.
+# SetHandler None evita que hosts con AddHandler php-fpm global las pasen por PHP,
+# lo que causaba HTTP 500 en lugar de servir el archivo estático.
+<FilesMatch "\.(png|jpg|jpeg|gif|webp|avif|svg|ico)$">
+  SetHandler None
+</FilesMatch>
+
 # Bloquea el acceso directo a imágenes sensibles (p. ej. el QR de pago).
 # El plugin sirve estas imágenes vía PHP con validación de nonce.
 <Files "qr-de-una.png">

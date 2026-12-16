@@ -185,30 +185,11 @@ class Arriendo_Facil_Guest_Admin_Controller {
 			)
 		);
 		// A tenant removed earlier is brought back with the new data instead of blocking the e-mail.
-		$reactivate_id    = ( $existing && ! empty( $existing->deleted_at ) ) ? (int) $existing->id : 0;
-		$reactivate_owned = false; // true when the row was clearly owned/deleted by this manager.
-		if ( $existing && ! $reactivate_id ) {
-			// Si el guest row existe pero el WP user vinculado ya no existe (registro
-			// incompleto cuyo usuario fue borrado en rollback pero la fila af_guests
-			// quedó huérfana), se trata igual que un soft-delete: se reactiva con los
-			// nuevos datos en lugar de bloquear el correo indefinidamente.
-			$orphaned = false;
-			if ( ! empty( $existing->user_id ) ) {
-				$linked_user = get_user_by( 'id', (int) $existing->user_id );
-				if ( ! $linked_user ) {
-					$orphaned = true;
-				}
-			} elseif ( empty( $existing->user_id ) || 0 === (int) $existing->user_id ) {
-				// Fila sin user_id vinculado y sin deleted_at: también huérfana.
-				$orphaned = true;
-			}
-
-			if ( $orphaned ) {
-				$reactivate_id    = (int) $existing->id;
-				$reactivate_owned = true; // Huérfana: sin dueño, cualquier gestor puede reclamarla.
-			} else {
-				wp_send_json_error( array( 'message' => __( 'Ya existe un inquilino registrado con ese correo.', 'arriendo-facil' ) ), 409 );
-			}
+		$conflict         = self::resolve_existing_guest_conflict( $existing );
+		$reactivate_id    = $conflict['reactivate_id'];
+		$reactivate_owned = $conflict['reactivate_owned'];
+		if ( $conflict['conflict'] ) {
+			wp_send_json_error( array( 'message' => __( 'Ya existe un inquilino registrado con ese correo.', 'arriendo-facil' ) ), 409 );
 		}
 		if ( $reactivate_id && ! Arriendo_Facil_Tenancy::can_manage_all() && ! $reactivate_owned ) {
 			// Permite reactivar si este gestor lo borró, o si la fila nunca tuvo dueño
@@ -717,6 +698,46 @@ class Arriendo_Facil_Guest_Admin_Controller {
 		}
 
 		return ctype_digit( (string) $id_number ) ? 'cedula' : 'pasaporte';
+	}
+
+	/**
+	 * Decides what to do when af_guests already has a row for the given email.
+	 *
+	 * Returns an array with three keys:
+	 *   reactivate_id    — 0 (no prior row) or the existing row's ID.
+	 *   reactivate_owned — true when the row is an orphan (skip ownership check).
+	 *   conflict         — true when the email genuinely belongs to an active tenant (→ 409).
+	 *
+	 * Extracted from ajax_create_guest() so it can be unit-tested independently.
+	 *
+	 * @param object|null $existing Row from af_guests WHERE email = ?, or null.
+	 * @return array{reactivate_id:int, reactivate_owned:bool, conflict:bool}
+	 */
+	protected static function resolve_existing_guest_conflict( $existing ) {
+		if ( ! $existing ) {
+			return array( 'reactivate_id' => 0, 'reactivate_owned' => false, 'conflict' => false );
+		}
+
+		// Soft-deleted: eligible for reactivation (ownership check runs in the caller).
+		if ( ! empty( $existing->deleted_at ) ) {
+			return array( 'reactivate_id' => (int) $existing->id, 'reactivate_owned' => false, 'conflict' => false );
+		}
+
+		// Not soft-deleted: determine if the row is an orphan.
+		$orphaned = false;
+		if ( ! empty( $existing->user_id ) ) {
+			$linked_user = get_user_by( 'id', (int) $existing->user_id );
+			$orphaned    = ! $linked_user;
+		} else {
+			// No user_id — row was never linked to a WP account.
+			$orphaned = true;
+		}
+
+		if ( $orphaned ) {
+			return array( 'reactivate_id' => (int) $existing->id, 'reactivate_owned' => true, 'conflict' => false );
+		}
+
+		return array( 'reactivate_id' => 0, 'reactivate_owned' => false, 'conflict' => true );
 	}
 
 	private function normalize_id_number( $id_type, $id_number ) {

@@ -477,6 +477,39 @@ namespace ArriendoFacil\Tests {
 		}
 
 		/**
+		 * Bug 3 — garantia_alicuota eliminada del handler de subida.
+		 *
+		 * Si el campo guest_garantia_alicuota_pdf llega en $_FILES, debe ser ignorado:
+		 * upload_guest_documents() no lo procesa desde el fix y no lo retorna en el mapa.
+		 */
+		public function test_upload_does_not_process_garantia_alicuota_field() {
+			$pdf_content = '%PDF-1.4 dummy garantia content';
+			$pdf_tmp     = sys_get_temp_dir() . '/af_test_garantia_fix.pdf';
+			file_put_contents( $pdf_tmp, $pdf_content );
+
+			$_FILES = array(
+				'guest_garantia_alicuota_pdf' => array(
+					'name'     => 'garantia.pdf',
+					'type'     => 'application/pdf',
+					'tmp_name' => $pdf_tmp,
+					'error'    => UPLOAD_ERR_OK,
+					'size'     => strlen( $pdf_content ),
+				),
+			);
+			$GLOBALS['af_test_mime_ok'] = true;
+
+			$result = \Arriendo_Facil_Guest::upload_guest_documents( 99 );
+
+			// garantia_alicuota ya no está en la lista de campos, así que no aparece
+			// en el resultado aunque el archivo llegue correctamente en $_FILES.
+			$this->assertIsArray( $result );
+			$this->assertArrayNotHasKey( 'garantia_alicuota', $result,
+				'garantia_alicuota fue eliminado de upload_guest_documents: no debe procesarse.' );
+
+			@unlink( $pdf_tmp );
+		}
+
+		/**
 		 * @return void
 		 */
 		public static function tearDownAfterClass(): void {

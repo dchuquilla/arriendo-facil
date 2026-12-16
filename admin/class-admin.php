@@ -1486,12 +1486,19 @@ array(
 		$af_alerts_unread = class_exists( 'Arriendo_Facil_Alerts' ) ? Arriendo_Facil_Alerts::count_unread( get_current_user_id() ) : 0;
 		$af_alerts_recent = class_exists( 'Arriendo_Facil_Alerts' ) ? Arriendo_Facil_Alerts::get_for_user( get_current_user_id(), 6, true ) : array();
 		$af_alerts_has_new = (int) $af_alerts_unread > 0;
-		$logo_url         = ARRIENDO_FACIL_PLUGIN_URL . 'assets/images/arriendo-facil-mark-64.png';
+		// Incrustar el logo como data URI para evitar la solicitud HTTP:
+		// algunos servidores (LiteSpeed con AddHandler global) devuelven HTTP 500
+		// cuando reciben una solicitud de un archivo estático que se enruta por PHP.
+		$logo_path = ARRIENDO_FACIL_PLUGIN_DIR . 'assets/images/arriendo-facil-mark-64.png';
+		$logo_url  = file_exists( $logo_path )
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			? 'data:image/png;base64,' . base64_encode( file_get_contents( $logo_path ) )
+			: ARRIENDO_FACIL_PLUGIN_URL . 'assets/images/arriendo-facil-mark-64.png';
 		?>
 		<aside id="af-app-sidebar" class="af-app-sidebar af-shell" aria-label="<?php esc_attr_e( 'Arriendo Fácil', 'arriendo-facil' ); ?>">
 			<div class="af-app-sidebar__brand">
 				<a href="<?php echo esc_url( $panel_url ); ?>" class="af-app-brand">
-					<img class="af-app-brand__mark" src="<?php echo esc_url( $logo_url ); ?>" width="32" height="32" alt="" decoding="async" />
+					<img class="af-app-brand__mark" src="<?php echo esc_attr( $logo_url ); ?>" width="32" height="32" alt="" decoding="async" />
 					<span class="af-app-brand__copy">
 						<span class="af-app-brand__name"><?php esc_html_e( 'Arriendo Fácil', 'arriendo-facil' ); ?></span>
 						<span class="af-app-brand__scope"><?php echo esc_html( $display_name ); ?></span>
@@ -1567,7 +1574,7 @@ array(
 
 		<header class="af-app-topbar af-shell">
 			<a class="af-app-topbar__brand" href="<?php echo esc_url( $panel_url ); ?>" aria-label="<?php esc_attr_e( 'Arriendo Fácil — Inicio', 'arriendo-facil' ); ?>">
-				<img class="af-app-brand__mark" src="<?php echo esc_url( $logo_url ); ?>" width="32" height="32" alt="" decoding="async" />
+				<img class="af-app-brand__mark" src="<?php echo esc_attr( $logo_url ); ?>" width="32" height="32" alt="" decoding="async" />
 			</a>
 			<p class="af-app-topbar__title"><?php echo esc_html( $screen_title ); ?></p>
 

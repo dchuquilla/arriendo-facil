@@ -955,6 +955,26 @@ class Arriendo_Facil_Plans {
 			return;
 		}
 
+		// Cuenta suspendida: bloquear todo excepto la propia pantalla del plan.
+		if ( Arriendo_Facil_Plan_Billing::is_suspended() ) {
+			if ( wp_doing_ajax() ) {
+				wp_send_json_error(
+					array(
+						'code'    => 'af_suspended',
+						'message' => __( 'Tu cuenta está suspendida. Contrata un plan para continuar.', 'arriendo-facil' ),
+						'planUrl' => self::url(),
+					),
+					402
+				);
+			}
+			$page = isset( $_REQUEST['page'] ) ? sanitize_key( wp_unslash( $_REQUEST['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( self::PAGE_SLUG !== $page ) {
+				wp_safe_redirect( self::url() );
+				exit;
+			}
+			return;
+		}
+
 		global $pagenow;
 
 		$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -1355,6 +1375,7 @@ class Arriendo_Facil_Plans {
 		$billing    = Arriendo_Facil_Plan_Billing::snapshot( $user_id );
 		$owned_ids  = $managed ? self::owned_ids( $user_id ) : array();
 		$locked_cnt = count( array_filter( $owned_ids, array( 'Arriendo_Facil_Tenancy', 'is_plan_locked' ) ) );
+		$suspended  = Arriendo_Facil_Plan_Billing::is_suspended( $user_id );
 
 		include ARRIENDO_FACIL_PLUGIN_DIR . 'admin/views/plan.php';
 	}

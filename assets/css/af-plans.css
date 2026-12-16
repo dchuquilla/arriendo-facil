@@ -1151,3 +1151,42 @@
 	.af-plan-payment-qr__body { flex-direction: column; }
 	.af-plan-payment-qr__qr { align-self: center; }
 }
+
+/* ---- Cuenta suspendida ---- */
+.af-suspended-notice {
+	display: flex;
+	align-items: flex-start;
+	gap: 14px;
+	margin: 8px 0 20px;
+	padding: 18px 20px;
+	border: 1px solid #fca5a5;
+	border-left: 4px solid #ef4444;
+	border-radius: 12px;
+	background: #fef2f2;
+}
+.af-suspended-notice__icon {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	flex-shrink: 0;
+	border-radius: 10px;
+	background: #fee2e2;
+	color: #dc2626;
+}
+.af-suspended-notice__body {
+	flex: 1;
+	min-width: 0;
+}
+.af-suspended-notice__body strong {
+	display: block;
+	font-size: 15px;
+	color: #991b1b;
+	margin-bottom: 4px;
+}
+.af-suspended-notice__body p {
+	margin: 0;
+	font-size: 13.5px;
+	color: #7f1d1d;
+	line-height: 1.5;
+}

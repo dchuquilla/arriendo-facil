@@ -17,17 +17,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Arriendo_Facil_Plan_Billing {
 
-	const META_EXPIRES  = 'af_plan_expires_at';
-	const META_DAY      = 'af_plan_billing_day';
-	const META_REV      = 'af_plan_rev';
-	const META_SEEN     = 'af_plan_seen_rev';
-	const META_NOTICE   = 'af_plan_notice';
-	const META_PREV     = 'af_plan_prev';
-	const META_REMINDED = 'af_plan_reminded';
-	const META_MODAL    = 'af_plan_modal_day';
-	const OPT_WHATSAPP  = 'af_plan_whatsapp';
-	const CRON          = 'af_plan_billing_daily';
-	const WA_ACTION     = 'af_plan_whatsapp';
+	const META_EXPIRES           = 'af_plan_expires_at';
+	const META_DAY               = 'af_plan_billing_day';
+	const META_REV               = 'af_plan_rev';
+	const META_SEEN              = 'af_plan_seen_rev';
+	const META_NOTICE            = 'af_plan_notice';
+	const META_PREV              = 'af_plan_prev';
+	const META_REMINDED          = 'af_plan_reminded';
+	const META_MODAL             = 'af_plan_modal_day';
+	const META_FREE_TRIAL_EXPIRES = 'af_free_trial_expires';
+	const META_SUSPENDED         = 'af_account_suspended';
+	const OPT_WHATSAPP           = 'af_plan_whatsapp';
+	const CRON                   = 'af_plan_billing_daily';
+	const WA_ACTION              = 'af_plan_whatsapp';
+	const FREE_TRIAL_DAYS        = 30;
 
 	/** Último día del mes admitido como día de cobro: así todos los meses lo tienen. */
 	const MAX_DAY = 28;
@@ -287,22 +290,69 @@ class Arriendo_Facil_Plan_Billing {
 			update_user_meta( $user_id, self::META_DAY, $day );
 			delete_user_meta( $user_id, self::META_PREV );
 			delete_user_meta( $user_id, self::META_REMINDED );
+			// Al contratar un plan de pago se levanta la suspensión y el trial ya no aplica.
+			delete_user_meta( $user_id, self::META_SUSPENDED );
+			delete_user_meta( $user_id, self::META_FREE_TRIAL_EXPIRES );
 			$type = 'renew' === $reason ? 'renewed' : ( 'free' === $previous ? 'activated' : 'changed' );
 		} elseif ( ! $paid ) {
 			delete_user_meta( $user_id, self::META_EXPIRES );
 			delete_user_meta( $user_id, self::META_REMINDED );
-			if ( 'lapsed' === $reason ) {
+			if ( 'signup' === $reason ) {
+				// Nuevo gestor en Free: inicia el período de prueba de 30 días.
+				update_user_meta( $user_id, self::META_FREE_TRIAL_EXPIRES, time() + self::FREE_TRIAL_DAYS * DAY_IN_SECONDS );
+				delete_user_meta( $user_id, self::META_SUSPENDED );
+			} elseif ( 'lapsed' === $reason ) {
+				// Plan de pago vencido: vuelve a Free y queda suspendido (el trial ya se usó).
 				update_user_meta( $user_id, self::META_PREV, $previous );
+				update_user_meta( $user_id, self::META_SUSPENDED, '1' );
 				$type = 'lapsed';
+			} elseif ( 'cancel' === $reason ) {
+				// Cancelación manual del plan de pago: suspensión inmediata.
+				delete_user_meta( $user_id, self::META_PREV );
+				update_user_meta( $user_id, self::META_SUSPENDED, '1' );
+				$type = 'cancelled';
 			} else {
 				delete_user_meta( $user_id, self::META_PREV );
-				$type = 'cancel' === $reason ? 'cancelled' : 'changed';
+				$type = 'changed';
 			}
 		}
 
 		if ( '' !== $type && 'signup' !== $reason && $plan !== $previous ) {
 			self::push_notice( $user_id, $type, $plan, $previous );
 		}
+	}
+
+	/**
+	 * Whether the account is suspended (trial expired or paid plan cancelled/lapsed).
+	 *
+	 * @param int $user_id User ID, defaults to current.
+	 * @return bool
+	 */
+	public static function is_suspended( $user_id = 0 ) {
+		$user_id = $user_id ? absint( $user_id ) : get_current_user_id();
+		return (bool) get_user_meta( $user_id, self::META_SUSPENDED, true );
+	}
+
+	/**
+	 * Returns the Free trial expiry timestamp for a user, or 0 if none.
+	 *
+	 * @param int $user_id User ID.
+	 * @return int
+	 */
+	public static function free_trial_expires_at( $user_id ) {
+		return (int) get_user_meta( absint( $user_id ), self::META_FREE_TRIAL_EXPIRES, true );
+	}
+
+	/**
+	 * Marks a Free trial as expired and blocks the account.
+	 *
+	 * @param int $user_id User ID.
+	 */
+	private static function expire_free_trial( $user_id ) {
+		$user_id = absint( $user_id );
+		update_user_meta( $user_id, self::META_SUSPENDED, '1' );
+		delete_user_meta( $user_id, self::META_FREE_TRIAL_EXPIRES );
+		Arriendo_Facil_Plans::apply_property_limit( $user_id );
 	}
 
 	/**
@@ -472,6 +522,15 @@ class Arriendo_Facil_Plan_Billing {
 		}
 
 		$user_id = get_current_user_id();
+
+		// Verificar expiración del trial Free en tiempo real.
+		if ( 'free' === Arriendo_Facil_Plans::get_plan( $user_id ) && ! self::is_suspended( $user_id ) ) {
+			$trial_exp = self::free_trial_expires_at( $user_id );
+			if ( $trial_exp && time() > $trial_exp ) {
+				self::expire_free_trial( $user_id );
+			}
+		}
+
 		self::sync_user( $user_id );
 
 		// Cada respuesta AJAX del gestor lleva la revisión de su plan: es el aviso de cambio sin consultas extra.
@@ -497,6 +556,29 @@ class Arriendo_Facil_Plan_Billing {
 	 * Daily job: applies expiries and sends the reminder emails once per stage.
 	 */
 	public function run_daily() {
+		// Expirar trials Free vencidos.
+		$free_expired = get_users(
+			array(
+				'role'       => Arriendo_Facil_Tenancy::PROPERTY_MANAGER_ROLE,
+				'fields'     => 'ID',
+				'number'     => 500,
+				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+					array(
+						'key'     => self::META_FREE_TRIAL_EXPIRES,
+						'value'   => time(),
+						'compare' => '<=',
+						'type'    => 'NUMERIC',
+					),
+				),
+			)
+		);
+		foreach ( $free_expired as $uid ) {
+			$uid = (int) $uid;
+			if ( 'free' === Arriendo_Facil_Plans::get_plan( $uid ) && ! self::is_suspended( $uid ) ) {
+				self::expire_free_trial( $uid );
+			}
+		}
+
 		$ids = get_users(
 			array(
 				'role'       => Arriendo_Facil_Tenancy::PROPERTY_MANAGER_ROLE,

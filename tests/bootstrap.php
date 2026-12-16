@@ -186,12 +186,24 @@ if ( ! class_exists( 'WPDB_Stub' ) ) {
 		}
 
 		public function get_var( $query ) {
+			// Advisory lock acquisition always succeeds in tests.
+			if ( str_contains( (string) $query, 'GET_LOCK' ) ) {
+				return 1;
+			}
 			return 0;
+		}
+
+		public function get_col( $query ) {
+			return array();
 		}
 
 		public function query( $query ) {
 			return 1;
 		}
+
+		/** Shorthand table name properties used by Plans. */
+		public string $posts    = 'wp_posts';
+		public string $postmeta = 'wp_postmeta';
 	}
 }
 
@@ -353,6 +365,261 @@ if ( ! function_exists( 'wp_send_json_success' ) ) {
 		throw new \AF_Json_Response( true, $data, $status_code );
 	}
 }
+
+// ── Additional stubs needed by plan billing & Plans classes ──────────────────
+
+if ( ! function_exists( 'delete_user_meta' ) ) {
+	function delete_user_meta( $user_id, $key ) {
+		unset( $GLOBALS['af_test_user_meta'][ (int) $user_id ][ $key ] );
+		return true;
+	}
+}
+
+if ( ! function_exists( 'wp_cache_delete' ) ) {
+	function wp_cache_delete( $key, $group = '' ) {
+		return true;
+	}
+}
+
+if ( ! function_exists( 'delete_transient' ) ) {
+	function delete_transient( $key ) {
+		unset( $GLOBALS['af_test_transients'][ $key ] );
+		return true;
+	}
+}
+
+if ( ! function_exists( 'add_action' ) ) {
+	function add_action( $hook, $callback, $priority = 10, $accepted_args = 1 ) {
+		$GLOBALS['af_test_actions'][ $hook ][] = array(
+			'cb'   => $callback,
+			'args' => $accepted_args,
+		);
+	}
+}
+
+if ( ! function_exists( 'add_filter' ) ) {
+	function add_filter( $hook, $callback, $priority = 10, $accepted_args = 1 ) {
+		add_action( $hook, $callback, $priority, $accepted_args );
+	}
+}
+
+if ( ! function_exists( 'do_action' ) ) {
+	function do_action( $hook, ...$args ) {
+		foreach ( $GLOBALS['af_test_actions'][ $hook ] ?? array() as $entry ) {
+			call_user_func_array( $entry['cb'], $args );
+		}
+	}
+}
+
+// AF_Redirect — intercepted when $GLOBALS['af_test_redirect_throw'] is true.
+if ( ! class_exists( 'AF_Redirect' ) ) {
+	class AF_Redirect extends \RuntimeException {
+		public string $location;
+		public function __construct( $location ) {
+			$this->location = $location;
+			parent::__construct( $location );
+		}
+	}
+}
+
+if ( ! function_exists( 'wp_safe_redirect' ) ) {
+	function wp_safe_redirect( $location, $status = 302 ) {
+		$GLOBALS['af_test_redirect'] = $location;
+		if ( ! empty( $GLOBALS['af_test_redirect_throw'] ) ) {
+			throw new AF_Redirect( $location );
+		}
+	}
+}
+
+// WP_User stub (needed for real Arriendo_Facil_Tenancy::is_property_manager).
+if ( ! class_exists( 'WP_User' ) ) {
+	class WP_User {
+		public int    $ID           = 0;
+		public string $user_email   = '';
+		public string $display_name = '';
+		public array  $roles        = array();
+		public bool   $is_admin     = false;
+
+		public function __construct( $data = null ) {
+			if ( is_array( $data ) ) {
+				foreach ( $data as $k => $v ) {
+					$this->$k = $v;
+				}
+			}
+		}
+	}
+}
+
+if ( ! function_exists( 'get_userdata' ) ) {
+	function get_userdata( $user_id ) {
+		return $GLOBALS['af_test_users'][ (int) $user_id ] ?? false;
+	}
+}
+
+// Minimal dependency class stubs for Plans (only used in method bodies — lazy binding).
+if ( ! class_exists( 'Arriendo_Facil_Property_Trash_Relations' ) ) {
+	class Arriendo_Facil_Property_Trash_Relations {
+		const LOCK_SNAPSHOT = 'lock_snapshot';
+		public static function detach( $id, $snapshot, $event ) {}
+		public static function reattach( $id, $snapshot, $event ) {}
+	}
+}
+
+if ( ! class_exists( 'Arriendo_Facil_Accommodation_Wizard' ) ) {
+	class Arriendo_Facil_Accommodation_Wizard {
+		const PAGE_SLUG = 'af-accommodation-wizard';
+	}
+}
+
+if ( ! class_exists( 'Arriendo_Facil_Properties_Page' ) ) {
+	class Arriendo_Facil_Properties_Page {
+		public static function url( $args = array() ) {
+			return 'http://example.com/wp-admin/admin.php?page=af-properties';
+		}
+	}
+}
+
+// ── Escape / i18n helpers ────────────────────────────────────────────────────
+
+if ( ! function_exists( 'esc_html' ) ) {
+	function esc_html( $text ) { return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' ); }
+}
+if ( ! function_exists( 'esc_html__' ) ) {
+	function esc_html__( $text, $domain = 'default' ) { return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' ); }
+}
+if ( ! function_exists( 'esc_html_e' ) ) {
+	function esc_html_e( $text, $domain = 'default' ) { echo htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' ); }
+}
+if ( ! function_exists( 'esc_attr' ) ) {
+	function esc_attr( $text ) { return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' ); }
+}
+if ( ! function_exists( 'esc_attr_e' ) ) {
+	function esc_attr_e( $text, $domain = 'default' ) { echo htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' ); }
+}
+if ( ! function_exists( 'esc_url' ) ) {
+	function esc_url( $url ) { return filter_var( (string) $url, FILTER_SANITIZE_URL ); }
+}
+if ( ! function_exists( '_e' ) ) {
+	function _e( $text, $domain = 'default' ) { echo $text; }
+}
+if ( ! function_exists( '_x' ) ) {
+	function _x( $text, $context, $domain = 'default' ) { return $text; }
+}
+if ( ! function_exists( 'wp_unslash' ) ) {
+	function wp_unslash( $value ) { return is_array( $value ) ? array_map( 'wp_unslash', $value ) : stripslashes( (string) $value ); }
+}
+
+// ── WordPress URL / request helpers ─────────────────────────────────────────
+
+if ( ! function_exists( 'admin_url' ) ) {
+	function admin_url( $path = '' ) {
+		return 'http://example.com/wp-admin/' . ltrim( (string) $path, '/' );
+	}
+}
+
+if ( ! function_exists( 'add_query_arg' ) ) {
+	function add_query_arg( $args, $url = '' ) {
+		if ( is_array( $args ) ) {
+			$query = http_build_query( $args );
+			return $url . ( str_contains( $url, '?' ) ? '&' : '?' ) . $query;
+		}
+		return $url;
+	}
+}
+
+if ( ! function_exists( 'wp_doing_ajax' ) ) {
+	function wp_doing_ajax() {
+		return ! empty( $GLOBALS['af_test_doing_ajax'] );
+	}
+}
+
+if ( ! function_exists( 'wp_doing_cron' ) ) {
+	function wp_doing_cron() {
+		return ! empty( $GLOBALS['af_test_doing_cron'] );
+	}
+}
+
+if ( ! function_exists( 'is_user_logged_in' ) ) {
+	function is_user_logged_in() {
+		return ! empty( $GLOBALS['af_test_user_logged_in'] );
+	}
+}
+
+if ( ! function_exists( 'current_user_can' ) ) {
+	function current_user_can( $cap ) {
+		return ! empty( $GLOBALS['af_test_can_manage'] );
+	}
+}
+
+if ( ! function_exists( 'get_current_blog_id' ) ) {
+	function get_current_blog_id() {
+		return 1;
+	}
+}
+
+if ( ! function_exists( 'get_users' ) ) {
+	function get_users( $args = array() ) {
+		return $GLOBALS['af_test_get_users_result'] ?? array();
+	}
+}
+
+if ( ! function_exists( 'wp_create_nonce' ) ) {
+	function wp_create_nonce( $action ) {
+		return 'test-nonce-' . sanitize_key( (string) $action );
+	}
+}
+
+if ( ! function_exists( 'check_ajax_referer' ) ) {
+	// Throws when $GLOBALS['af_test_invalid_nonce'] is set (matches GuestUpdateTest convention).
+	// Otherwise passes, so capability checks can be tested independently of nonce checks.
+	function check_ajax_referer( $action, $query_arg = false, $die = true ) {
+		if ( ! empty( $GLOBALS['af_test_invalid_nonce'] ) ) {
+			throw new AF_Json_Response( false, array( 'message' => 'Nonce inválido.' ), 403 );
+		}
+		return 1;
+	}
+}
+
+if ( ! function_exists( 'wp_verify_nonce' ) ) {
+	// Returns false by default so tests that check for invalid nonces work correctly.
+	// Tests that need a valid nonce set $GLOBALS['af_test_nonce_valid'] = true.
+	function wp_verify_nonce( $nonce, $action = -1 ) {
+		if ( ! empty( $GLOBALS['af_test_nonce_valid'] ) ) {
+			return 1;
+		}
+		// Mimic ContactFormTest convention: 'valid-nonce' always passes.
+		return ( 'valid-nonce' === $nonce ) ? 1 : false;
+	}
+}
+
+if ( ! function_exists( 'af_lucide' ) ) {
+	function af_lucide( $icon, $size = 16 ) {
+		return '<svg data-icon="' . htmlspecialchars( $icon, ENT_QUOTES, 'UTF-8' ) . '" width="' . (int) $size . '"></svg>';
+	}
+}
+
+if ( ! function_exists( 'wp_timezone' ) ) {
+	function wp_timezone() {
+		return new \DateTimeZone( 'UTC' );
+	}
+}
+
+if ( ! function_exists( 'wp_next_scheduled' ) ) {
+	function wp_next_scheduled( $hook ) { return false; }
+}
+if ( ! function_exists( 'wp_schedule_event' ) ) {
+	function wp_schedule_event( $timestamp, $recurrence, $hook ) { return true; }
+}
+if ( ! function_exists( 'wp_clear_scheduled_hook' ) ) {
+	function wp_clear_scheduled_hook( $hook ) { return 0; }
+}
+if ( ! function_exists( 'wp_unschedule_event' ) ) {
+	function wp_unschedule_event( $timestamp, $hook ) { return true; }
+}
+
+// Plan classes — loaded centrally so every test file sees the real implementation.
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-plan-billing.php';
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-plans.php';
 
 // Load classes under test.
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ai-service.php';

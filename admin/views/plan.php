@@ -14,6 +14,7 @@
  * @var array  $billing     Billing snapshot (Arriendo_Facil_Plan_Billing::snapshot()).
  * @var int[]  $owned_ids   The manager's properties (oldest first).
  * @var int    $locked_cnt  Properties hidden by the plan limit.
+ * @var bool   $suspended   Whether the account is currently suspended.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -63,6 +64,16 @@ $plan_lines = static function ( array $definition ) use ( $feature_lbls ) {
 		)
 	);
 	?>
+
+	<?php if ( $suspended ) : ?>
+	<div class="af-suspended-notice">
+		<span class="af-suspended-notice__icon" aria-hidden="true"><?php echo af_lucide( 'lock', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+		<div class="af-suspended-notice__body">
+			<strong><?php esc_html_e( 'Tu cuenta está suspendida', 'arriendo-facil' ); ?></strong>
+			<p><?php esc_html_e( 'El período de prueba venció o tu plan fue cancelado. Tus datos, propiedades e inquilinos están conservados. Para retomar la operación, contrata un plan.', 'arriendo-facil' ); ?></p>
+		</div>
+	</div>
+	<?php endif; ?>
 
 	<section class="af-plan-current" data-af-plan-current="<?php echo esc_attr( $current ); ?>">
 		<span class="af-plan-current__icon" aria-hidden="true"><?php echo af_lucide( 'crown', 26 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG helper. ?></span>

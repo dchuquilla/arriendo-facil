@@ -616,6 +616,16 @@ if ( ! class_exists( 'WP_User' ) ) {
 				}
 			}
 		}
+
+		public function add_role( string $role ): void {
+			if ( ! in_array( $role, $this->roles, true ) ) {
+				$this->roles[] = $role;
+			}
+		}
+
+		public function remove_role( string $role ): void {
+			$this->roles = array_values( array_filter( $this->roles, fn( $r ) => $r !== $role ) );
+		}
 	}
 }
 
@@ -717,6 +727,25 @@ if ( ! function_exists( 'is_user_logged_in' ) ) {
 if ( ! function_exists( 'current_user_can' ) ) {
 	function current_user_can( $cap ) {
 		return ! empty( $GLOBALS['af_test_can_manage'] );
+	}
+}
+
+if ( ! function_exists( 'user_can' ) ) {
+	/** Per-user capability check: accepts a user object or a numeric ID. */
+	function user_can( $user_or_id, string $cap ): bool {
+		if ( is_object( $user_or_id ) ) {
+			// Use the object directly — avoids needing an ID property.
+			$user = $user_or_id;
+		} else {
+			$user = $GLOBALS['af_test_users'][ (int) $user_or_id ] ?? null;
+		}
+		if ( ! $user ) {
+			return false;
+		}
+		if ( 'manage_options' === $cap ) {
+			return ! empty( $user->is_admin ) || in_array( 'administrator', (array) $user->roles, true );
+		}
+		return in_array( $cap, (array) $user->roles, true );
 	}
 }
 
@@ -853,6 +882,9 @@ require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-plans.php';
 
 // Organization helper (Sprint 3).
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-organization.php';
+
+// Plan activation (Sprint 4).
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-plan-activation.php';
 
 // Load classes under test.
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ai-service.php';

@@ -354,6 +354,81 @@ class Arriendo_Facil_Organization {
 		);
 	}
 
+	// ── Post-meta key for sin_asignar ─────────────────────────────────────────
+
+	const META_SIN_ASIGNAR     = '_af_sin_asignar';
+	const META_ASSIGNED_MEMBER = '_af_assigned_member_id';
+
+	// ── Config update ─────────────────────────────────────────────────────────
+
+	/**
+	 * Updates the organization's configuration fields.
+	 *
+	 * Only an active org admin may call this.
+	 *
+	 * @param int   $org_id   Organization ID.
+	 * @param int   $actor_id WP user ID of the person making the change.
+	 * @param array $data     Fields to update: 'name', 'company_name'.
+	 * @return true|WP_Error
+	 */
+	public static function update_config( int $org_id, int $actor_id, array $data ) {
+		global $wpdb;
+
+		if ( ! self::is_org_admin( $actor_id ) ) {
+			return new WP_Error( 'forbidden', __( 'Solo el administrador de la organización puede editar la configuración.', 'arriendo-facil' ) );
+		}
+
+		if ( isset( $data['name'] ) && '' === trim( $data['name'] ) ) {
+			return new WP_Error( 'invalid_args', __( 'El nombre de la organización no puede estar vacío.', 'arriendo-facil' ) );
+		}
+
+		$update = array();
+		if ( isset( $data['name'] ) ) {
+			$update['name'] = sanitize_text_field( $data['name'] );
+		}
+		if ( isset( $data['company_name'] ) ) {
+			$update['company_name'] = sanitize_text_field( $data['company_name'] );
+		}
+
+		if ( empty( $update ) ) {
+			return true;
+		}
+
+		$result = $wpdb->update(
+			$wpdb->prefix . self::TABLE_ORGS,
+			$update,
+			array( 'id' => absint( $org_id ) )
+		);
+
+		return false !== $result ? true : new WP_Error( 'db_error', __( 'Error al actualizar la configuración.', 'arriendo-facil' ) );
+	}
+
+	// ── Member removal with unassign ──────────────────────────────────────────
+
+	/**
+	 * Removes a member from the organization and marks their accommodations as
+	 * `sin_asignar` so the Gestor Empresarial can reassign them.
+	 *
+	 * @param int   $org_id    Organization ID.
+	 * @param int   $user_id   WP user ID of the member to remove.
+	 * @param int[] $post_ids  Post IDs of accommodations to flag as unassigned.
+	 * @return true|WP_Error
+	 */
+	public static function remove_with_unassign( int $org_id, int $user_id, array $post_ids = array() ) {
+		$removed = self::remove_member( $org_id, $user_id );
+
+		if ( ! $removed ) {
+			return new WP_Error( 'remove_failed', __( 'No se pudo remover al miembro.', 'arriendo-facil' ) );
+		}
+
+		foreach ( $post_ids as $post_id ) {
+			update_post_meta( (int) $post_id, self::META_SIN_ASIGNAR, '1' );
+			delete_post_meta( (int) $post_id, self::META_ASSIGNED_MEMBER );
+		}
+
+		return true;
+	}
+
 	// ── Data-scope helpers ────────────────────────────────────────────────────
 
 	/**

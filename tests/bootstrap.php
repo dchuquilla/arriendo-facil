@@ -185,7 +185,7 @@ if ( ! class_exists( 'WPDB_Stub' ) ) {
 		 * the in-memory store; every other table uses the original null/[] defaults
 		 * so that existing tests are not affected.
 		 */
-		private const TRACKED = array( 'af_organizations', 'af_organization_members', 'af_guests' );
+		private const TRACKED = array( 'af_organizations', 'af_organization_members', 'af_guests', 'af_org_invites' );
 
 		/** Resets in-memory state between tests. */
 		public static function flush_mem(): void {
@@ -438,6 +438,53 @@ if ( ! function_exists( 'apply_filters' ) ) {
 if ( ! function_exists( 'is_email' ) ) {
 	function is_email( $value ) {
 		return false !== filter_var( (string) $value, FILTER_VALIDATE_EMAIL );
+	}
+}
+
+if ( ! function_exists( 'email_exists' ) ) {
+	/**
+	 * Returns the user ID if the email is registered, false otherwise.
+	 *
+	 * Accepts two forms from tests:
+	 *  - array map (email → id): Sprint5 and new tests use $GLOBALS['af_test_email_exists'][$email] = id.
+	 *  - boolean flag: RegistrationFormTest sets it to true/false for any email.
+	 */
+	function email_exists( string $email ) {
+		$store = $GLOBALS['af_test_email_exists'] ?? false;
+		if ( is_array( $store ) ) {
+			return $store[ $email ] ?? false;
+		}
+		return ! empty( $store ) ? 1 : false;
+	}
+}
+
+if ( ! function_exists( 'wp_create_user' ) ) {
+	/** Creates a WP user stub and stores it in globals. Returns user ID. */
+	function wp_create_user( string $username, string $password, string $email ) {
+		static $counter = 2000;
+		$uid = ++$counter;
+		$GLOBALS['af_test_users'][ $uid ] = new \WP_User(
+			array(
+				'ID'         => $uid,
+				'user_email' => $email,
+				'roles'      => array(),
+			)
+		);
+		$GLOBALS['af_test_email_exists'][ $email ] = $uid;
+		return $uid;
+	}
+}
+
+if ( ! function_exists( 'sanitize_user' ) ) {
+	function sanitize_user( string $user, bool $strict = false ): string {
+		return preg_replace( '/[^a-zA-Z0-9_\-]/', '', $user );
+	}
+}
+
+if ( ! function_exists( 'delete_post_meta' ) ) {
+	function delete_post_meta( int $post_id, string $key ): bool {
+		unset( $GLOBALS['af_meta'][ $post_id ][ $key ] );
+		return true;
 	}
 }
 
@@ -885,6 +932,9 @@ require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-organization.php';
 
 // Plan activation (Sprint 4).
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-plan-activation.php';
+
+// Org invite system (Sprint 5).
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-invite.php';
 
 // Load classes under test.
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ai-service.php';

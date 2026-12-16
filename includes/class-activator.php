@@ -1144,6 +1144,21 @@ class Arriendo_Facil_Activator {
 				KEY idx_org_status (organization_id, status),
 				KEY idx_role (role)
 			) $charset_collate;",
+
+			"CREATE TABLE IF NOT EXISTS {$wpdb->prefix}af_org_invites (
+				id          BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+				org_id      BIGINT(20) UNSIGNED NOT NULL,
+				email       VARCHAR(100)        NOT NULL,
+				role        VARCHAR(20)         NOT NULL DEFAULT 'member',
+				token_hash  CHAR(64)            NOT NULL COMMENT 'SHA-256 of the raw token',
+				status      VARCHAR(20)         NOT NULL DEFAULT 'pending' COMMENT 'pending | accepted | revoked',
+				expires_at  DATETIME            NOT NULL,
+				created_at  DATETIME            NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				PRIMARY KEY (id),
+				UNIQUE KEY uniq_token (token_hash),
+				KEY idx_org_status (org_id, status),
+				KEY idx_email_org (email, org_id)
+			) $charset_collate;",
 		);
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		foreach ( $tables as $sql ) {

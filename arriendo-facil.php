@@ -102,6 +102,7 @@ require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-consent.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-tenancy.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-organization.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-plan-activation.php';
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-invite.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-accommodation.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-property-structure.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-billing-ledger.php';

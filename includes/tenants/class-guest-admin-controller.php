@@ -179,10 +179,14 @@ class Arriendo_Facil_Guest_Admin_Controller {
 		global $wpdb;
 
 		$existing = $wpdb->get_row(
-			$wpdb->prepare( "SELECT id, user_id, deleted_at FROM {$wpdb->prefix}af_guests WHERE email = %s LIMIT 1", $email )
+			$wpdb->prepare(
+				"SELECT id, user_id, deleted_at, created_by, accommodation_id FROM {$wpdb->prefix}af_guests WHERE email = %s LIMIT 1",
+				$email
+			)
 		);
 		// A tenant removed earlier is brought back with the new data instead of blocking the e-mail.
-		$reactivate_id = ( $existing && ! empty( $existing->deleted_at ) ) ? (int) $existing->id : 0;
+		$reactivate_id    = ( $existing && ! empty( $existing->deleted_at ) ) ? (int) $existing->id : 0;
+		$reactivate_owned = false; // true when the row was clearly owned/deleted by this manager.
 		if ( $existing && ! $reactivate_id ) {
 			// Si el guest row existe pero el WP user vinculado ya no existe (registro
 			// incompleto cuyo usuario fue borrado en rollback pero la fila af_guests
@@ -200,13 +204,17 @@ class Arriendo_Facil_Guest_Admin_Controller {
 			}
 
 			if ( $orphaned ) {
-				$reactivate_id = (int) $existing->id;
+				$reactivate_id    = (int) $existing->id;
+				$reactivate_owned = true; // Huérfana: sin dueño, cualquier gestor puede reclamarla.
 			} else {
 				wp_send_json_error( array( 'message' => __( 'Ya existe un inquilino registrado con ese correo.', 'arriendo-facil' ) ), 409 );
 			}
 		}
-		if ( $reactivate_id && ! Arriendo_Facil_Tenancy::can_manage_all() ) {
-			$mine = (int) $wpdb->get_var(
+		if ( $reactivate_id && ! Arriendo_Facil_Tenancy::can_manage_all() && ! $reactivate_owned ) {
+			// Permite reactivar si este gestor lo borró, o si la fila nunca tuvo dueño
+			// (ej: borrada por super admin antes de vincularla a un inmueble/gestor).
+			$unowned = empty( $existing->created_by ) && empty( $existing->accommodation_id );
+			$mine    = $unowned ? 1 : (int) $wpdb->get_var(
 				$wpdb->prepare(
 					"SELECT COUNT(*) FROM {$wpdb->prefix}af_guests WHERE id = %d AND deleted_by = %d",
 					$reactivate_id,

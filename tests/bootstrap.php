@@ -995,6 +995,9 @@ require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-permissions.php';
 // Org dashboard data aggregator (Sprint 7).
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-dashboard.php';
 
+// Cancellation and suspension flow (Sprint 8).
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-cancellation.php';
+
 // Load classes under test.
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ai-service.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/billing/class-sri-config.php';

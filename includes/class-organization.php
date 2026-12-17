@@ -470,4 +470,47 @@ class Arriendo_Facil_Organization {
 
 		return $row !== null && (int) $row->organization_id === absint( $org_id );
 	}
+
+	/**
+	 * Changes the role of a member within the org and syncs the WP user role.
+	 *
+	 * @param int    $org_id  Organization ID.
+	 * @param int    $user_id Member user ID.
+	 * @param string $role    'admin' or 'member'.
+	 * @return true|\WP_Error
+	 */
+	public static function set_role( int $org_id, int $user_id, string $role ) {
+		global $wpdb;
+
+		$allowed = array( self::MEMBER_ROLE_ADMIN, self::MEMBER_ROLE_MEMBER );
+		if ( ! in_array( $role, $allowed, true ) ) {
+			return new \WP_Error( 'invalid_role', __( 'Rol inválido.', 'arriendo-facil' ) );
+		}
+
+		$updated = $wpdb->update(
+			$wpdb->prefix . self::TABLE_MEMBERS,
+			array( 'role' => $role ),
+			array(
+				'organization_id' => absint( $org_id ),
+				'user_id'         => absint( $user_id ),
+				'status'          => self::MEMBER_STATUS_ACTIVE,
+			),
+			array( '%s' ),
+			array( '%d', '%d', '%s' )
+		);
+
+		if ( 0 === $updated ) {
+			return new \WP_Error( 'not_found', __( 'Miembro no encontrado en la organización.', 'arriendo-facil' ) );
+		}
+
+		// Sync WP user role.
+		$user = get_userdata( absint( $user_id ) );
+		if ( $user instanceof \WP_User ) {
+			$user->remove_role( self::ROLE_ORG_ADMIN );
+			$user->remove_role( self::ROLE_ORG_MEMBER );
+			$user->add_role( self::MEMBER_ROLE_ADMIN === $role ? self::ROLE_ORG_ADMIN : self::ROLE_ORG_MEMBER );
+		}
+
+		return true;
+	}
 }

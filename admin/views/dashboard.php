@@ -17,6 +17,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 global $wpdb;
 
 $current_user = wp_get_current_user();
+
+// ── Empresarial state detection (Fase 2) ─────────────────────────────────
+$uid             = (int) $current_user->ID;
+$org_plan        = class_exists( 'Arriendo_Facil_Plans' ) ? Arriendo_Facil_Plans::get_plan( $uid ) : 'free';
+$is_empresarial  = 'empresarial' === $org_plan;
+$org             = $is_empresarial && class_exists( 'Arriendo_Facil_Organization' )
+	? Arriendo_Facil_Organization::get_org_for_user( $uid )
+	: null;
+$is_org_admin    = $org && Arriendo_Facil_Organization::is_org_admin( $uid );
+$is_org_member   = ! $is_org_admin && class_exists( 'Arriendo_Facil_Organization' ) && Arriendo_Facil_Organization::is_org_member( $uid );
+
+// Caso C: org member — scope filtered to their own properties.
+if ( $is_org_member ) {
+	$member_prop_ids = class_exists( 'Arriendo_Facil_Org_Dashboard' )
+		? Arriendo_Facil_Org_Dashboard::get_member_property_ids( $uid )
+		: array();
+}
+
 $scope_ids    = Arriendo_Facil_Tenancy::accessible_accommodation_ids();
 $has_ledger   = class_exists( 'Arriendo_Facil_Billing_Ledger' );
 $today        = current_time( 'Y-m-d' );
@@ -284,6 +302,13 @@ $money = static function ( $amount ) {
 		</a>
 	</header>
 	<hr class="wp-header-end" />
+
+	<?php if ( $is_empresarial && ! $org ) : ?>
+		<?php require ARRIENDO_FACIL_PLUGIN_DIR . 'admin/views/partials/org-onboarding.php'; ?>
+	<?php elseif ( $is_org_admin && $org ) : ?>
+		<?php require ARRIENDO_FACIL_PLUGIN_DIR . 'admin/views/partials/org-dashboard.php'; ?>
+	<?php endif; ?>
+
 
 	<?php if ( 0 === $property_total ) : ?>
 

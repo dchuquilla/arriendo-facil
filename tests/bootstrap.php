@@ -534,6 +534,22 @@ if ( ! function_exists( 'sanitize_user' ) ) {
 	}
 }
 
+if ( ! function_exists( 'get_post_meta' ) ) {
+	function get_post_meta( $post_id, $key = '', $single = false ) {
+		if ( ! isset( $GLOBALS['af_meta'][ $post_id ][ $key ] ) ) {
+			return '';
+		}
+		return $GLOBALS['af_meta'][ $post_id ][ $key ];
+	}
+}
+
+if ( ! function_exists( 'update_post_meta' ) ) {
+	function update_post_meta( int $post_id, string $key, $value ): bool {
+		$GLOBALS['af_meta'][ $post_id ][ $key ] = $value;
+		return true;
+	}
+}
+
 if ( ! function_exists( 'delete_post_meta' ) ) {
 	function delete_post_meta( int $post_id, string $key ): bool {
 		unset( $GLOBALS['af_meta'][ $post_id ][ $key ] );
@@ -784,6 +800,12 @@ if ( ! function_exists( '_e' ) ) {
 if ( ! function_exists( '_x' ) ) {
 	function _x( $text, $context, $domain = 'default' ) { return $text; }
 }
+if ( ! function_exists( '_n' ) ) {
+	function _n( $single, $plural, $number, $domain = 'default' ) { return abs( (int) $number ) === 1 ? $single : $plural; }
+}
+if ( ! function_exists( 'number_format_i18n' ) ) {
+	function number_format_i18n( $number, $decimals = 0 ) { return number_format( (float) $number, (int) $decimals ); }
+}
 if ( ! function_exists( 'wp_unslash' ) ) {
 	function wp_unslash( $value ) { return is_array( $value ) ? array_map( 'wp_unslash', $value ) : stripslashes( (string) $value ); }
 }
@@ -978,6 +1000,7 @@ if ( ! function_exists( 'wp_unschedule_event' ) ) {
 
 // Plan classes — loaded centrally so every test file sees the real implementation.
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-plan-billing.php';
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-tenancy.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-plans.php';
 
 // Organization helper (Sprint 3).

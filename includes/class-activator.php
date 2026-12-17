@@ -2116,6 +2116,11 @@ class Arriendo_Facil_Activator {
 		if ( ! $has_column( $guests, 'id_type' ) ) {
 			$wpdb->query( "ALTER TABLE {$guests} ADD COLUMN id_type CHAR(2) DEFAULT NULL AFTER id_number" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		}
+		// Sprint 7: link each tenant to the team member who registered them.
+		if ( ! $has_column( $guests, 'manager_user_id' ) ) {
+			$wpdb->query( "ALTER TABLE {$guests} ADD COLUMN manager_user_id BIGINT(20) UNSIGNED DEFAULT NULL AFTER organization_id" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			$wpdb->query( "ALTER TABLE {$guests} ADD KEY idx_af_guests_manager (manager_user_id)" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		}
 		if ( ! $has_column( $invoices, 'comprador_nombre' ) ) {
 			$wpdb->query( "ALTER TABLE {$invoices} ADD COLUMN comprador_nombre VARCHAR(300) DEFAULT NULL, ADD COLUMN comprador_identificacion VARCHAR(20) DEFAULT NULL" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		}

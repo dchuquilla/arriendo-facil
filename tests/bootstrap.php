@@ -136,10 +136,12 @@ if ( ! class_exists( 'WP_Error' ) ) {
 	class WP_Error {
 		private $code;
 		private $message;
+		private $data;
 
-		public function __construct( $code = '', $message = '' ) {
+		public function __construct( $code = '', $message = '', $data = null ) {
 			$this->code    = $code;
 			$this->message = $message;
+			$this->data    = $data;
 		}
 
 		public function get_error_message() {
@@ -148,6 +150,10 @@ if ( ! class_exists( 'WP_Error' ) ) {
 
 		public function get_error_code() {
 			return $this->code;
+		}
+
+		public function get_error_data( $code = '' ) {
+			return $this->data;
 		}
 	}
 }
@@ -278,7 +284,54 @@ if ( ! class_exists( 'WPDB_Stub' ) ) {
 		}
 
 		public function get_col( $query ) {
+			// Serve wp_postmeta SELECT post_id queries from the in-memory af_meta global.
+			if ( str_contains( (string) $query, $this->postmeta ) ) {
+				return $this->_query_postmeta_col( (string) $query );
+			}
 			return array();
+		}
+
+		/**
+		 * Resolves a "SELECT post_id FROM wp_postmeta WHERE meta_key = X AND meta_value = Y"
+		 * query against $GLOBALS['af_meta'] so Sprint-7+ tests do not need a real DB.
+		 *
+		 * Handles both quoted ('value') and unquoted (value) forms produced by the
+		 * prepare() stub.
+		 */
+		private function _query_postmeta_col( string $sql ): array {
+			$meta_key   = null;
+			$meta_value = null;
+
+			// meta_key — quoted form first, then unquoted
+			if ( preg_match( "/meta_key\s*=\s*'([^']+)'/", $sql, $m ) ) {
+				$meta_key = $m[1];
+			} elseif ( preg_match( '/meta_key\s*=\s*(\S+)/', $sql, $m ) ) {
+				$meta_key = $m[1];
+			}
+
+			if ( null === $meta_key ) {
+				return array();
+			}
+
+			// meta_value — quoted form first, then unquoted
+			if ( preg_match( "/meta_value\s*=\s*'([^']*)'/", $sql, $m ) ) {
+				$meta_value = $m[1];
+			} elseif ( preg_match( '/meta_value\s*=\s*(\S+)/', $sql, $m ) ) {
+				$meta_value = $m[1];
+			}
+
+			$af_meta = $GLOBALS['af_meta'] ?? array();
+			$result  = array();
+			foreach ( $af_meta as $post_id => $meta_map ) {
+				if ( ! array_key_exists( $meta_key, (array) $meta_map ) ) {
+					continue;
+				}
+				$stored = (string) $meta_map[ $meta_key ];
+				if ( null === $meta_value || $stored === $meta_value ) {
+					$result[] = (string) $post_id;
+				}
+			}
+			return $result;
 		}
 
 		public function query( $query ) {
@@ -935,6 +988,12 @@ require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-plan-activation.php';
 
 // Org invite system (Sprint 5).
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-invite.php';
+
+// Per-member module permissions (Sprint 6).
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-permissions.php';
+
+// Org dashboard data aggregator (Sprint 7).
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-dashboard.php';
 
 // Load classes under test.
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ai-service.php';

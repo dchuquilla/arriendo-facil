@@ -1,0 +1,285 @@
+<?php
+/**
+ * Dashboard data aggregator for the Empresarial plan.
+ *
+ * Sprint 7 — provides data summaries for two role-specific views:
+ *   - Miembro: sees only own properties and tenants (data isolation).
+ *   - Gestor Empresarial: sees consolidated org metrics, per-member activity,
+ *     and the sin_asignar section for unassigned properties.
+ *
+ * Design decisions:
+ *  - Property counts come from wp_postmeta so no extra DB column is needed on
+ *    wp_posts.  Properties store '_af_owner_id' and '_af_organization_id' meta.
+ *  - Tenant counts come from af_guests.manager_user_id (added in this sprint).
+ *  - Toast notifications are gated to three meaningful events; all day-to-day
+ *    actions are excluded to avoid notification noise.
+ *  - Authorization reuses the predicates from class-organization.php so access
+ *    rules stay in one place.
+ *
+ * @package Arriendo_Facil
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Class Arriendo_Facil_Org_Dashboard
+ */
+class Arriendo_Facil_Org_Dashboard {
+
+	// ── Toast notification events ─────────────────────────────────────────────
+
+	/**
+	 * Events that warrant a GSAP toast notification.
+	 *
+	 * Everything else is intentionally omitted to avoid noise.
+	 */
+	const TOAST_EVENTS = array(
+		'contract_signed',
+		'payment_registered',
+		'urgent_complaint',
+	);
+
+	// ── Authorization ─────────────────────────────────────────────────────────
+
+	/**
+	 * Whether the user may access the consolidated org dashboard.
+	 *
+	 * Only the Gestor Empresarial (org admin) can see aggregated data.
+	 *
+	 * @param int $user_id WP user ID.
+	 * @return bool
+	 */
+	public static function can_view_org_dashboard( int $user_id ): bool {
+		return $user_id > 0 && Arriendo_Facil_Organization::is_org_admin( $user_id );
+	}
+
+	/**
+	 * Whether the actor (Gestor Empresarial) may view a member's filtered view.
+	 *
+	 * Both users must belong to the same organization.
+	 *
+	 * @param int $actor_id       WP user ID of the Gestor Empresarial.
+	 * @param int $target_user_id WP user ID of the member to impersonate.
+	 * @return bool
+	 */
+	public static function can_view_as_member( int $actor_id, int $target_user_id ): bool {
+		if ( ! self::can_view_org_dashboard( $actor_id ) ) {
+			return false;
+		}
+
+		$actor_org = Arriendo_Facil_Organization::get_org_for_user( $actor_id );
+		if ( ! $actor_org ) {
+			return false;
+		}
+
+		$members = Arriendo_Facil_Organization::get_members( (int) $actor_org->id );
+		foreach ( $members as $m ) {
+			if ( (int) $m->user_id === $target_user_id ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	// ── Property queries ──────────────────────────────────────────────────────
+
+	/**
+	 * Returns the post IDs of properties owned by or assigned to a member.
+	 *
+	 * Unions _af_owner_id matches with _af_assigned_member_id matches so that
+	 * re-assigned (sin_asignar → reassigned) properties still count correctly.
+	 *
+	 * @param int $user_id WP user ID of the member.
+	 * @return int[]
+	 */
+	public static function get_member_property_ids( int $user_id ): array {
+		global $wpdb;
+
+		$user_id = absint( $user_id );
+		if ( $user_id <= 0 ) {
+			return array();
+		}
+
+		$owned = (array) $wpdb->get_col( $wpdb->prepare(
+			"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %d",
+			'_af_owner_id',
+			$user_id
+		) );
+
+		$assigned = (array) $wpdb->get_col( $wpdb->prepare(
+			"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %d",
+			Arriendo_Facil_Organization::META_ASSIGNED_MEMBER,
+			$user_id
+		) );
+
+		return array_values( array_unique( array_map(
+			'intval',
+			array_merge( $owned, $assigned )
+		) ) );
+	}
+
+	/**
+	 * Returns the post IDs of all properties belonging to an organization.
+	 *
+	 * Includes sin_asignar properties.
+	 *
+	 * @param int $org_id Organization ID.
+	 * @return int[]
+	 */
+	public static function get_org_property_ids( int $org_id ): array {
+		global $wpdb;
+
+		$org_id = absint( $org_id );
+		if ( $org_id <= 0 ) {
+			return array();
+		}
+
+		$ids = (array) $wpdb->get_col( $wpdb->prepare(
+			"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %d",
+			Arriendo_Facil_Organization::META_ACCOMMODATION_ORG,
+			$org_id
+		) );
+
+		return array_values( array_map( 'intval', $ids ) );
+	}
+
+	/**
+	 * Returns post IDs of properties in the sin_asignar state for the org.
+	 *
+	 * Uses get_org_property_ids() as the base set and filters in PHP so the
+	 * SQL stays simple (single meta_key lookup, no JOIN).
+	 *
+	 * @param int $org_id Organization ID.
+	 * @return int[]
+	 */
+	public static function get_sin_asignar_ids( int $org_id ): array {
+		$all = self::get_org_property_ids( $org_id );
+
+		return array_values( array_filter( $all, function( int $pid ): bool {
+			return '1' === (string) get_post_meta( $pid, Arriendo_Facil_Organization::META_SIN_ASIGNAR, true );
+		} ) );
+	}
+
+	// ── Tenant queries ────────────────────────────────────────────────────────
+
+	/**
+	 * Counts tenants (guests) managed by a specific member in an org.
+	 *
+	 * Uses af_guests.manager_user_id added in Sprint 7.
+	 *
+	 * @param int $user_id WP user ID of the member.
+	 * @param int $org_id  Organization ID.
+	 * @return int
+	 */
+	public static function get_member_tenant_count( int $user_id, int $org_id ): int {
+		global $wpdb;
+
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT * FROM {$wpdb->prefix}af_guests WHERE organization_id = %d AND manager_user_id = %d",
+			absint( $org_id ),
+			absint( $user_id )
+		) );
+
+		return count( (array) $rows );
+	}
+
+	/**
+	 * Counts all tenants (guests) belonging to an organization.
+	 *
+	 * @param int $org_id Organization ID.
+	 * @return int
+	 */
+	public static function get_total_tenant_count( int $org_id ): int {
+		global $wpdb;
+
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT * FROM {$wpdb->prefix}af_guests WHERE organization_id = %d",
+			absint( $org_id )
+		) );
+
+		return count( (array) $rows );
+	}
+
+	// ── Aggregated summaries ──────────────────────────────────────────────────
+
+	/**
+	 * Returns a filtered summary for a single member.
+	 *
+	 * The member sees only their own data — the same metrics an individual
+	 * Gestor Individual sees, but scoped to their assigned properties.
+	 *
+	 * @param int $user_id WP user ID of the member.
+	 * @param int $org_id  Organization ID.
+	 * @return array{property_count: int, tenant_count: int}
+	 */
+	public static function get_member_summary( int $user_id, int $org_id ): array {
+		return array(
+			'property_count' => count( self::get_member_property_ids( $user_id ) ),
+			'tenant_count'   => self::get_member_tenant_count( $user_id, $org_id ),
+		);
+	}
+
+	/**
+	 * Returns a consolidated summary for the entire organization.
+	 *
+	 * Only the Gestor Empresarial should receive this data.
+	 *
+	 * @param int $org_id Organization ID.
+	 * @return array{total_properties: int, total_tenants: int, sin_asignar_count: int, sin_asignar_ids: int[], member_rows: array}
+	 */
+	public static function get_org_summary( int $org_id ): array {
+		$all_props      = self::get_org_property_ids( $org_id );
+		$sin_asignar    = self::get_sin_asignar_ids( $org_id );
+
+		return array(
+			'total_properties'  => count( $all_props ),
+			'total_tenants'     => self::get_total_tenant_count( $org_id ),
+			'sin_asignar_count' => count( $sin_asignar ),
+			'sin_asignar_ids'   => $sin_asignar,
+			'member_rows'       => self::get_member_rows( $org_id ),
+		);
+	}
+
+	/**
+	 * Returns per-member activity rows for the org dashboard table.
+	 *
+	 * Includes all active members (admin + member roles).
+	 *
+	 * @param int $org_id Organization ID.
+	 * @return array<int, array{user_id: int, property_count: int, tenant_count: int}>
+	 */
+	public static function get_member_rows( int $org_id ): array {
+		$members = Arriendo_Facil_Organization::get_members( $org_id );
+		$rows    = array();
+
+		foreach ( $members as $member ) {
+			$uid    = (int) $member->user_id;
+			$rows[] = array(
+				'user_id'        => $uid,
+				'property_count' => count( self::get_member_property_ids( $uid ) ),
+				'tenant_count'   => self::get_member_tenant_count( $uid, $org_id ),
+			);
+		}
+
+		return $rows;
+	}
+
+	// ── Toast notification guard ──────────────────────────────────────────────
+
+	/**
+	 * Whether the given event should trigger a GSAP toast notification.
+	 *
+	 * The Gestor Empresarial does NOT receive a notification for every member
+	 * action — only for the three meaningful events listed in TOAST_EVENTS.
+	 * This prevents notification noise from day-to-day operations.
+	 *
+	 * @param string $event Event slug.
+	 * @return bool
+	 */
+	public static function should_notify( string $event ): bool {
+		return in_array( $event, self::TOAST_EVENTS, true );
+	}
+}

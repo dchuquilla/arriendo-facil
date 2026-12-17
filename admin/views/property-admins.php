@@ -465,6 +465,21 @@ $totals_platform = array(
 										<?php esc_html_e( 'Revisar', 'arriendo-facil' ); ?>
 									</button>
 								<?php endif; ?>
+								<?php if ( 'empresarial' !== $row_plan ) : ?>
+									<button type="button"
+										class="button af-btn--empresarial af-activate-empresarial"
+										data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>"
+										data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>">
+										<?php esc_html_e( 'Activar Empresarial', 'arriendo-facil' ); ?>
+									</button>
+								<?php else : ?>
+									<button type="button"
+										class="button af-btn--danger af-deactivate-empresarial"
+										data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>"
+										data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>">
+										<?php esc_html_e( 'Desactivar Empresarial', 'arriendo-facil' ); ?>
+									</button>
+								<?php endif; ?>
 							</td>
 						</tr>
 					<?php endforeach; ?>
@@ -515,6 +530,40 @@ $totals_platform = array(
 		.af-delete-license-modal input { width: 100%; }
 		.af-delete-license-modal .af-modal__status { min-height: 1.4em; margin: 8px 0 0; color: var(--af-negative, #B03A36); }
 		.af-delete-license-modal .af-modal__footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+	</style>
+</div>
+
+<div class="af-modal af-deactivate-empresarial-modal" id="af-deactivate-empresarial-modal" role="dialog" aria-modal="true" aria-labelledby="af-deactivate-empresarial-title" hidden>
+	<div class="af-modal__backdrop" data-af-deac-close></div>
+	<div class="af-modal__dialog">
+		<h2 class="af-modal__title" id="af-deactivate-empresarial-title"><?php esc_html_e( 'Desactivar plan Empresarial', 'arriendo-facil' ); ?></h2>
+		<p><?php esc_html_e( 'Vas a desactivar el plan Empresarial de', 'arriendo-facil' ); ?> <strong data-af-deac-name></strong>.</p>
+		<ul class="af-deactivate-empresarial-modal__effects">
+			<li><?php esc_html_e( 'La organización quedará suspendida y sus miembros perderán acceso.', 'arriendo-facil' ); ?></li>
+			<li><?php esc_html_e( 'El gestor vuelve al plan Free.', 'arriendo-facil' ); ?></li>
+			<li><?php esc_html_e( 'Los datos de la organización se conservan y pueden reactivarse.', 'arriendo-facil' ); ?></li>
+		</ul>
+		<label class="af-deactivate-empresarial-modal__confirm" for="af-deactivate-empresarial-input">
+			<?php esc_html_e( 'Para confirmar, escribe: DESACTIVAR', 'arriendo-facil' ); ?>
+		</label>
+		<input type="text" id="af-deactivate-empresarial-input" autocomplete="off" spellcheck="false" placeholder="DESACTIVAR" />
+		<p class="af-modal__status" id="af-deactivate-empresarial-status" role="alert"></p>
+		<div class="af-modal__footer">
+			<button type="button" class="button" data-af-deac-close><?php esc_html_e( 'Cancelar', 'arriendo-facil' ); ?></button>
+			<button type="button" class="button af-btn--danger" id="af-deactivate-empresarial-confirm" disabled><?php esc_html_e( 'Desactivar Empresarial', 'arriendo-facil' ); ?></button>
+		</div>
+	</div>
+	<style>
+		.af-deactivate-empresarial-modal { position: fixed; inset: 0; z-index: 100080; display: flex; align-items: center; justify-content: center; }
+		.af-deactivate-empresarial-modal[hidden] { display: none; }
+		.af-deactivate-empresarial-modal .af-modal__backdrop { position: absolute; inset: 0; }
+		.af-deactivate-empresarial-modal .af-modal__dialog { position: relative; display: block; width: min(520px, 92vw); padding: 24px; background: #fff; border-radius: 8px; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+		.af-deactivate-empresarial-modal__effects { margin: 12px 0 16px; padding-left: 18px; list-style: disc; }
+		.af-deactivate-empresarial-modal__effects li { margin: 0 0 6px; }
+		.af-deactivate-empresarial-modal__confirm { display: block; margin-bottom: 8px; font-weight: 500; }
+		.af-deactivate-empresarial-modal input { width: 100%; }
+		.af-deactivate-empresarial-modal .af-modal__status { min-height: 1.4em; margin: 8px 0 0; color: var(--af-negative, #B03A36); }
+		.af-deactivate-empresarial-modal .af-modal__footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 	</style>
 </div>
 
@@ -884,6 +933,101 @@ $totals_platform = array(
 			});
 		});
 	});
+
+	// ── Plan Empresarial: Activate ────────────────────────────────────────
+	(function () {
+		var orgNonce = <?php echo wp_json_encode( wp_create_nonce( Arriendo_Facil_Org_Ajax::NONCE_ACTION ) ); ?>;
+
+		function orgPost(action, data) {
+			var body = new URLSearchParams(Object.assign({ action: action, nonce: orgNonce }, data));
+			return fetch(ajaxurl, { method: 'POST', credentials: 'same-origin', body: body })
+				.then(function (r) { return r.json(); });
+		}
+
+		document.querySelectorAll('.af-activate-empresarial').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				var name = btn.dataset.userName || '';
+				if (!window.confirm(
+					'<?php echo esc_js( __( '¿Activar plan Empresarial para', 'arriendo-facil' ) ); ?> ' + name + '?'
+				)) { return; }
+
+				btn.disabled = true;
+				orgPost('af_activate_empresarial_plan', { user_id: btn.dataset.userId }).then(function (res) {
+					if (res && res.success) {
+						window.location.reload();
+					} else {
+						btn.disabled = false;
+						window.afNotify((res && res.data && res.data.message) ? res.data.message : '<?php echo esc_js( __( 'Error inesperado.', 'arriendo-facil' ) ); ?>');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					window.afNotify('<?php echo esc_js( __( 'Error de red. Intenta nuevamente.', 'arriendo-facil' ) ); ?>');
+				});
+			});
+		});
+
+		// ── Plan Empresarial: Deactivate ───────────────────────────────────
+		var deacModal = document.getElementById('af-deactivate-empresarial-modal');
+		if (deacModal) {
+			var deacInput  = document.getElementById('af-deactivate-empresarial-input');
+			var deacBtn    = document.getElementById('af-deactivate-empresarial-confirm');
+			var deacStatus = document.getElementById('af-deactivate-empresarial-status');
+			var deacTarget = null;
+
+			function closeDeac() {
+				deacModal.hidden = true;
+				if (deacTarget) { deacTarget.focus(); }
+				deacTarget = null;
+			}
+
+			document.querySelectorAll('.af-deactivate-empresarial').forEach(function (btn) {
+				btn.addEventListener('click', function () {
+					deacTarget = btn;
+					var nameEl = deacModal.querySelector('[data-af-deac-name]');
+					if (nameEl) { nameEl.textContent = btn.dataset.userName || ''; }
+					deacInput.value = '';
+					deacStatus.textContent = '';
+					deacBtn.disabled = true;
+					deacModal.hidden = false;
+					deacInput.focus();
+				});
+			});
+
+			deacInput.addEventListener('input', function () {
+				deacBtn.disabled = deacInput.value.trim().toUpperCase() !== 'DESACTIVAR';
+			});
+
+			deacModal.querySelectorAll('[data-af-deac-close]').forEach(function (el) {
+				el.addEventListener('click', closeDeac);
+			});
+
+			document.addEventListener('keydown', function (e) {
+				if (e.key === 'Escape' && !deacModal.hidden) { closeDeac(); }
+			});
+
+			deacBtn.addEventListener('click', function () {
+				if (!deacTarget) { return; }
+				deacBtn.disabled = true;
+				deacStatus.textContent = '';
+				orgPost('af_deactivate_empresarial_plan', {
+					user_id:        deacTarget.dataset.userId,
+					confirm_phrase: deacInput.value.trim()
+				}).then(function (res) {
+					if (res && res.success) {
+						window.location.reload();
+					} else {
+						deacBtn.disabled = false;
+						deacStatus.textContent = (res && res.data && res.data.message)
+							? res.data.message
+							: '<?php echo esc_js( __( 'Error inesperado.', 'arriendo-facil' ) ); ?>';
+					}
+				}).catch(function () {
+					deacBtn.disabled = false;
+					deacStatus.textContent = '<?php echo esc_js( __( 'Error de red. Intenta nuevamente.', 'arriendo-facil' ) ); ?>';
+				});
+			});
+		}
+	}());
 
 	document.querySelectorAll('.af-resend-credentials').forEach(function (btn) {
 		btn.addEventListener('click', function () {

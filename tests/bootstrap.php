@@ -998,6 +998,31 @@ if ( ! function_exists( 'wp_unschedule_event' ) ) {
 	function wp_unschedule_event( $timestamp, $hook ) { return true; }
 }
 
+if ( ! function_exists( 'home_url' ) ) {
+	function home_url( $path = '' ) {
+		return 'http://example.com' . ( $path ? '/' . ltrim( (string) $path, '/' ) : '' );
+	}
+}
+
+if ( ! function_exists( 'wp_mail' ) ) {
+	function wp_mail( $to, $subject, $message, $headers = '', $attachments = array() ) {
+		$GLOBALS['af_test_mail_sent'][] = compact( 'to', 'subject', 'message' );
+		return true;
+	}
+}
+
+if ( ! function_exists( 'esc_html_x' ) ) {
+	function esc_html_x( $text, $context, $domain = 'default' ) {
+		return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' );
+	}
+}
+
+if ( ! function_exists( 'esc_js' ) ) {
+	function esc_js( $text ) {
+		return addslashes( (string) $text );
+	}
+}
+
 // Plan classes — loaded centrally so every test file sees the real implementation.
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-plan-billing.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-tenancy.php';
@@ -1020,6 +1045,9 @@ require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-dashboard.php';
 
 // Cancellation and suspension flow (Sprint 8).
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-cancellation.php';
+
+// Sprint 10 — Org AJAX handlers.
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-ajax.php';
 
 // Load classes under test.
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ai-service.php';

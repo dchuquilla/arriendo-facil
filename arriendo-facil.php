@@ -187,6 +187,10 @@ require_once ARRIENDO_FACIL_PLUGIN_DIR . 'admin/class-tenant-portal.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'admin/controllers/class-admin-settings-controller.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'admin/controllers/class-property-admins-controller.php';
 
+// Sprint 10 — Empresarial plan AJAX endpoints.
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-ajax.php';
+Arriendo_Facil_Org_Ajax::register();
+
 // Registrar el modulo APISaits (Google Search Integration).
 APISaits_Module::register();
 

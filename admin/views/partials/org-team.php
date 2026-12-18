@@ -80,7 +80,14 @@ $org_nonce = wp_create_nonce( Arriendo_Facil_Org_Ajax::NONCE_ACTION );
 						</select>
 					</td>
 					<td data-label="<?php esc_attr_e( 'Acciones', 'arriendo-facil' ); ?>">
+						<div class="af-org-team__actions">
 						<?php if ( ! $is_self ) : ?>
+						<button type="button"
+							class="button af-org-team__perms-btn"
+							data-user-id="<?php echo esc_attr( $mem->user_id ); ?>"
+							data-user-name="<?php echo esc_attr( $mem_user->display_name ?: $mem_user->user_login ); ?>">
+							<?php esc_html_e( 'Permisos', 'arriendo-facil' ); ?>
+						</button>
 						<button type="button"
 							class="button af-btn--danger af-org-team__remove-btn"
 							data-user-id="<?php echo esc_attr( $mem->user_id ); ?>"
@@ -90,6 +97,7 @@ $org_nonce = wp_create_nonce( Arriendo_Facil_Org_Ajax::NONCE_ACTION );
 						<?php else : ?>
 						<span class="af-org-team__self-badge"><?php esc_html_e( 'Tú', 'arriendo-facil' ); ?></span>
 						<?php endif; ?>
+						</div>
 					</td>
 				</tr>
 			<?php endforeach; ?>
@@ -181,8 +189,11 @@ $org_nonce = wp_create_nonce( Arriendo_Facil_Org_Ajax::NONCE_ACTION );
 	</div>
 </div>
 
+<?php require ARRIENDO_FACIL_PLUGIN_DIR . 'admin/views/partials/org-permissions-modal.php'; ?>
+
 <style>
 .af-org-team { margin: 0 0 28px; }
+.af-org-team__actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .af-org-team__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
 .af-org-team__title { font-size: 1.1rem; font-weight: 700; margin: 0; color: var(--af-text, #111827); }
 .af-org-team__invite-wrap { margin-bottom: 20px; padding: 20px; background: var(--af-surface-alt, #F9FAFB); border: 1px solid var(--af-border, #E5E7EB); border-radius: 8px; }
@@ -406,5 +417,32 @@ $org_nonce = wp_create_nonce( Arriendo_Facil_Org_Ajax::NONCE_ACTION );
 				});
 		});
 	}
+
+	// ── Open permissions modal ────────────────────────────────────────────────
+	document.querySelectorAll('.af-org-team__perms-btn').forEach(function (btn) {
+		btn.addEventListener('click', function () {
+			if (!window.afPermsModal) { return; }
+			btn.disabled = true;
+
+			// Fetch current perms from server before opening.
+			orgPost('af_get_member_perms', { user_id: btn.dataset.userId })
+				.then(function (res) {
+					btn.disabled = false;
+					if (res && res.success) {
+						window.afPermsModal.open(
+							btn.dataset.userId,
+							btn.dataset.userName,
+							res.data.perms || {}
+						);
+					} else {
+						notify((res && res.data && res.data.message) ? res.data.message : <?php echo wp_json_encode( __( 'Error al cargar permisos.', 'arriendo-facil' ) ); ?>, 'error');
+					}
+				})
+				.catch(function () {
+					btn.disabled = false;
+					notify(<?php echo wp_json_encode( __( 'Error de red.', 'arriendo-facil' ) ); ?>, 'error');
+				});
+		});
+	});
 }());
 </script>

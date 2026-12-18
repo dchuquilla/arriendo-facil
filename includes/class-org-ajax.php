@@ -49,6 +49,7 @@ class Arriendo_Facil_Org_Ajax {
 		add_action( 'wp_ajax_af_set_member_role', array( __CLASS__, 'handle_set_member_role' ) );
 
 		// Fase 4 — Permissions modal.
+		add_action( 'wp_ajax_af_get_member_perms', array( __CLASS__, 'handle_get_member_perms' ) );
 		add_action( 'wp_ajax_af_set_member_perms', array( __CLASS__, 'handle_set_member_perms' ) );
 	}
 
@@ -386,6 +387,29 @@ class Arriendo_Facil_Org_Ajax {
 	 *
 	 * Required POST: nonce, user_id, perms[billing], perms[maintenance], perms[payments]
 	 */
+	/**
+	 * Returns the current module permissions for a member.
+	 *
+	 * Required POST: nonce, user_id
+	 * Capability: is_org_admin + same org
+	 */
+	public static function handle_get_member_perms(): void {
+		self::verify_request();
+		$target_id = absint( $_POST['user_id'] ?? 0 );
+
+		if ( $target_id <= 0 ) {
+			wp_send_json_error( array( 'message' => __( 'Usuario inválido.', 'arriendo-facil' ) ), 400 );
+		}
+
+		self::require_org_admin_scope( $target_id );
+
+		$perms = class_exists( 'Arriendo_Facil_Org_Permissions' )
+			? Arriendo_Facil_Org_Permissions::get( $target_id )
+			: array();
+
+		wp_send_json_success( array( 'perms' => $perms ) );
+	}
+
 	public static function handle_set_member_perms(): void {
 		self::verify_request();
 		$target_id = absint( $_POST['user_id'] ?? 0 );

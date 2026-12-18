@@ -195,6 +195,9 @@ Arriendo_Facil_Org_Ajax::register();
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-invite-page.php';
 Arriendo_Facil_Org_Invite_Page::register_hooks();
 
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-access-guard.php';
+Arriendo_Facil_Org_Access_Guard::register_hooks();
+
 // Registrar el modulo APISaits (Google Search Integration).
 APISaits_Module::register();
 

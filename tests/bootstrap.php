@@ -1092,6 +1092,15 @@ require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-ajax.php';
 // Sprint 10, Fase 5 — Public invite-acceptance page.
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-invite-page.php';
 
+// Sprint 10, Fase 6 — Admin access guard for suspended/cancelled orgs.
+if ( ! function_exists( 'wp_logout_url' ) ) {
+	function wp_logout_url( string $redirect = '' ): string {
+		return 'http://example.com/wp-login.php?action=logout';
+	}
+}
+
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-access-guard.php';
+
 // Load classes under test.
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ai-service.php';
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/billing/class-sri-config.php';

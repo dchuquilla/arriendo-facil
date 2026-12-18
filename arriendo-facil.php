@@ -191,6 +191,10 @@ require_once ARRIENDO_FACIL_PLUGIN_DIR . 'admin/controllers/class-property-admin
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-ajax.php';
 Arriendo_Facil_Org_Ajax::register();
 
+// Fase 5: public invite-acceptance page.
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-invite-page.php';
+Arriendo_Facil_Org_Invite_Page::register_hooks();
+
 // Registrar el modulo APISaits (Google Search Integration).
 APISaits_Module::register();
 

@@ -12,6 +12,7 @@ define( 'ABSPATH', __DIR__ . '/../' );
 define( 'ARRIENDO_FACIL_VERSION', '1.0.0' );
 define( 'ARRIENDO_FACIL_PLUGIN_DIR', __DIR__ . '/../' );
 define( 'ARRIENDO_FACIL_PLUGIN_URL', 'http://example.com/wp-content/plugins/arriendo-facil/' );
+defined( 'ARRIENDO_FACIL_PLUGIN_FILE' ) || define( 'ARRIENDO_FACIL_PLUGIN_FILE', ARRIENDO_FACIL_PLUGIN_DIR . 'arriendo-facil.php' );
 
 // Time constants WordPress defines and the plugin relies on for date maths.
 defined( 'MINUTE_IN_SECONDS' ) || define( 'MINUTE_IN_SECONDS', 60 );
@@ -531,6 +532,36 @@ if ( ! function_exists( 'wp_create_user' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wp_update_user' ) ) {
+	/** Updates display_name, first_name, last_name, user_pass on the in-memory WP_User stub. */
+	function wp_update_user( $userdata ): int {
+		$userdata = (array) $userdata;
+		$uid      = (int) ( $userdata['ID'] ?? 0 );
+		if ( $uid <= 0 || ! isset( $GLOBALS['af_test_users'][ $uid ] ) ) {
+			return $uid;
+		}
+		$u = $GLOBALS['af_test_users'][ $uid ];
+		foreach ( array( 'display_name', 'first_name', 'last_name', 'user_pass' ) as $field ) {
+			if ( isset( $userdata[ $field ] ) ) {
+				$u->$field = $userdata[ $field ];
+			}
+		}
+		return $uid;
+	}
+}
+
+if ( ! function_exists( 'wp_set_current_user' ) ) {
+	function wp_set_current_user( int $id ): void {
+		$GLOBALS['af_test_user_id'] = $id;
+	}
+}
+
+if ( ! function_exists( 'wp_set_auth_cookie' ) ) {
+	function wp_set_auth_cookie( int $user_id, bool $remember = false ): void {
+		$GLOBALS['af_test_auth_cookie_set'] = $user_id;
+	}
+}
+
 if ( ! function_exists( 'sanitize_user' ) ) {
 	function sanitize_user( string $user, bool $strict = false ): string {
 		return preg_replace( '/[^a-zA-Z0-9_\-]/', '', $user );
@@ -821,6 +852,12 @@ if ( ! function_exists( 'admin_url' ) ) {
 	}
 }
 
+if ( ! function_exists( 'plugins_url' ) ) {
+	function plugins_url( string $path = '', string $plugin = '' ): string {
+		return ARRIENDO_FACIL_PLUGIN_URL . ltrim( $path, '/' );
+	}
+}
+
 if ( ! function_exists( 'add_query_arg' ) ) {
 	function add_query_arg( $args, $url = '' ) {
 		if ( is_array( $args ) ) {
@@ -1051,6 +1088,9 @@ require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-cancellation.php';
 
 // Sprint 10 — Org AJAX handlers.
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-ajax.php';
+
+// Sprint 10, Fase 5 — Public invite-acceptance page.
+require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-org-invite-page.php';
 
 // Load classes under test.
 require_once ARRIENDO_FACIL_PLUGIN_DIR . 'includes/class-ai-service.php';

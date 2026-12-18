@@ -187,10 +187,12 @@ class Arriendo_Facil_Org_Invite {
 	 * Validates the token (exists, pending, not expired), creates a new WP user,
 	 * adds them to the organization as a member, and marks the invite as accepted.
 	 *
-	 * @param string $token Raw token from the invite link.
+	 * @param string              $token     Raw token from the invite link.
+	 * @param array<string,mixed> $user_data Optional user fields to apply after creation:
+	 *                                       display_name, first_name, last_name, user_pass.
 	 * @return int|WP_Error New user ID on success, WP_Error on failure.
 	 */
-	public static function accept( string $token ) {
+	public static function accept( string $token, array $user_data = array() ) {
 		global $wpdb;
 
 		$row = self::get_by_token( $token );
@@ -212,17 +214,35 @@ class Arriendo_Facil_Org_Invite {
 
 		// Create the WP user.
 		$username = sanitize_user( strstr( $row->email, '@', true ) . '_' . substr( $row->token_hash, 0, 6 ), true );
-		$password = wp_generate_password( 24 );
+		$password = ! empty( $user_data['user_pass'] ) ? (string) $user_data['user_pass'] : wp_generate_password( 24 );
 		$user_id  = wp_create_user( $username, $password, $row->email );
 
 		if ( is_wp_error( $user_id ) ) {
 			return $user_id;
 		}
 
+		// Apply extra user fields (display_name, first_name, last_name).
+		$update_fields = array_intersect_key(
+			$user_data,
+			array_flip( array( 'display_name', 'first_name', 'last_name' ) )
+		);
+		if ( ! empty( $update_fields ) ) {
+			wp_update_user( array_merge( $update_fields, array( 'ID' => $user_id ) ) );
+		}
+
 		// Add to organization.
 		$result = Arriendo_Facil_Organization::add_member( (int) $row->org_id, (int) $user_id, $row->role );
 		if ( is_wp_error( $result ) ) {
 			return $result;
+		}
+
+		// Assign the matching WP role.
+		$wp_user = get_userdata( $user_id );
+		if ( $wp_user ) {
+			$wp_role = ( Arriendo_Facil_Organization::MEMBER_ROLE_ADMIN === $row->role )
+				? Arriendo_Facil_Organization::ROLE_ORG_ADMIN
+				: Arriendo_Facil_Organization::ROLE_ORG_MEMBER;
+			$wp_user->add_role( $wp_role );
 		}
 
 		// Invalidate token immediately.

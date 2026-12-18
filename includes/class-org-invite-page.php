@@ -298,7 +298,11 @@ class Arriendo_Facil_Org_Invite_Page {
 <body class="af-invite-page">
 <main class="af-invite-card" role="main">
 	<div class="af-invite-card__logo" aria-hidden="true">
-		<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" rx="12" fill="#4F46E5"/><path d="M24 10L10 20v18h9v-9h10v9h9V20L24 10Z" fill="#fff"/></svg>
+		<svg viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg" width="56" height="56">
+			<rect width="56" height="56" rx="14" fill="#1d2d44"/>
+			<path d="M28 11L11 23v22h11V33h12v12h11V23L28 11Z" fill="#7dbe52"/>
+			<circle cx="28" cy="22" r="3" fill="#fff" fill-opacity=".5"/>
+		</svg>
 	</div>
 	<h1 class="af-invite-card__title"><?php esc_html_e( '¡Te invitaron a Arriendo Fácil!', 'arriendo-facil' ); ?></h1>
 	<p class="af-invite-card__sub">
@@ -415,69 +419,286 @@ class Arriendo_Facil_Org_Invite_Page {
 	/** Outputs shared inline CSS for the public invite page. */
 	private static function render_page_styles(): void {
 		?>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-*, *::before, *::after { box-sizing: border-box; }
-:root { --brand: #4F46E5; --brand-dark: #3730A3; --text: #111827; --muted: #6B7280; --border: #E5E7EB; --surface: #fff; --danger-bg: #FEF2F2; --danger: #B91C1C; --radius: 10px; }
-@media (prefers-color-scheme: dark) {
-	:root { --text: #F9FAFB; --muted: #9CA3AF; --border: #374151; --surface: #1F2937; --danger-bg: #3B1F1F; --danger: #F87171; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+	--tinta:       #1d2d44;
+	--verde:       #7dbe52;
+	--verde-dark:  #6ba847;
+	--verde-focus: rgba(125, 190, 82, 0.22);
+	--muted:       #647579;
+	--border:      rgba(29, 45, 68, 0.14);
+	--surface:     #ffffff;
+	--marfil:      #f6f7f4;
+	--salvia:      #c8e0b8;
+	--suave:       #ddecd4;
+	--danger:      #c0392b;
+	--danger-bg:   #fdf0ef;
+	--shadow-card: 0 30px 60px -20px rgba(29, 45, 68, 0.28), 0 4px 16px rgba(29, 45, 68, 0.08);
 }
-body.af-invite-page { margin: 0; min-height: 100dvh; display: flex; align-items: center; justify-content: center; background: #F3F4F6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: var(--text); padding: 24px 16px; }
-@media (prefers-color-scheme: dark) { body.af-invite-page { background: #111827; } }
-.af-invite-card { width: 100%; max-width: 440px; background: var(--surface); border-radius: 16px; padding: 36px 32px 40px; box-shadow: 0 4px 32px rgba(0,0,0,.12); }
-.af-invite-card__logo { text-align: center; margin-bottom: 20px; }
-.af-invite-card__title { font-size: 1.375rem; font-weight: 700; text-align: center; margin: 0 0 8px; color: var(--text); }
-.af-invite-card__sub { font-size: .9375rem; color: var(--muted); text-align: center; margin: 0 0 24px; }
-.af-invite-card__alert { background: var(--danger-bg); color: var(--danger); padding: 10px 14px; border-radius: 8px; font-size: .875rem; margin-bottom: 16px; }
-.af-invite-card--error .af-invite-card__error-icon { text-align: center; color: var(--muted); margin-bottom: 16px; }
-.af-invite-card__message { text-align: center; color: var(--muted); font-size: .9375rem; margin: 0 0 12px; }
-.af-invite-card__cta { text-align: center; color: var(--muted); font-size: .875rem; margin: 0; }
-.af-invite-form { display: flex; flex-direction: column; gap: 16px; }
-.af-invite-form__field { display: flex; flex-direction: column; gap: 4px; }
-.af-invite-form__field label { font-size: .875rem; font-weight: 500; color: var(--text); }
-.af-invite-form__field input { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: .9375rem; color: var(--text); background: var(--surface); width: 100%; outline-offset: 2px; transition: border-color .12s; }
-.af-invite-form__field input:focus { border-color: var(--brand); outline: 2px solid color-mix(in srgb, var(--brand) 30%, transparent); }
-.af-invite-form__hint { font-size: .8125rem; color: var(--danger); margin-top: 2px; }
-.af-invite-form__btn { margin-top: 8px; padding: 12px; background: var(--brand); color: #fff; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; width: 100%; transition: background .15s, opacity .15s; }
-.af-invite-form__btn:hover { background: var(--brand-dark); }
-.af-invite-form__btn:disabled, .af-invite-form__btn[aria-busy="true"] { opacity: .65; cursor: not-allowed; }
-@media (max-width: 479px) { .af-invite-card { padding: 28px 20px 32px; } }
+
+body.af-invite-page {
+	margin: 0;
+	min-height: 100dvh;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 32px 16px;
+	font-family: 'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif;
+	color: var(--tinta);
+	background:
+		radial-gradient(900px 500px at 85% 100%, var(--salvia) 0, transparent 60%),
+		radial-gradient(700px 420px at 0 0,       var(--suave)  0, transparent 60%),
+		var(--marfil);
+}
+
+.af-invite-card {
+	width: 100%;
+	max-width: 460px;
+	background: var(--surface);
+	border-radius: 24px;
+	padding: 44px 40px 48px;
+	box-shadow: var(--shadow-card);
+	border: 1px solid rgba(29, 45, 68, 0.06);
+	opacity: 0; /* GSAP animates in */
+}
+
+.af-invite-card__logo {
+	display: flex;
+	justify-content: center;
+	margin-bottom: 24px;
+}
+
+.af-invite-card__title {
+	font-size: 1.5rem;
+	font-weight: 800;
+	text-align: center;
+	letter-spacing: -0.02em;
+	line-height: 1.2;
+	color: var(--tinta);
+	margin-bottom: 10px;
+}
+
+.af-invite-card__sub {
+	font-size: .9375rem;
+	color: var(--muted);
+	text-align: center;
+	line-height: 1.55;
+	margin-bottom: 32px;
+}
+
+.af-invite-card__alert {
+	background: var(--danger-bg);
+	color: var(--danger);
+	padding: 12px 16px;
+	border-radius: 12px;
+	font-size: .875rem;
+	margin-bottom: 20px;
+	border: 1px solid rgba(192, 57, 43, 0.2);
+}
+
+/* Error screen */
+.af-invite-card--error .af-invite-card__error-icon {
+	display: flex;
+	justify-content: center;
+	color: var(--muted);
+	margin-bottom: 20px;
+}
+.af-invite-card__message {
+	text-align: center;
+	color: var(--muted);
+	font-size: .9375rem;
+	line-height: 1.55;
+	margin-bottom: 12px;
+}
+.af-invite-card__cta {
+	text-align: center;
+	color: var(--muted);
+	font-size: .875rem;
+	line-height: 1.5;
+}
+
+/* Form */
+.af-invite-form { display: flex; flex-direction: column; gap: 18px; }
+
+.af-invite-form__field { display: flex; flex-direction: column; gap: 6px; }
+
+.af-invite-form__field label {
+	font-size: .875rem;
+	font-weight: 600;
+	color: var(--tinta);
+}
+
+.af-invite-form__field input {
+	min-height: 50px;
+	padding: 0 16px;
+	border: 1.5px solid var(--border);
+	border-radius: 12px;
+	font-size: 1rem;
+	font-family: inherit;
+	color: var(--tinta);
+	background: var(--surface);
+	width: 100%;
+	transition: border-color 0.15s, box-shadow 0.15s;
+	outline: none;
+}
+
+.af-invite-form__field input::placeholder { color: var(--muted); opacity: 0.7; }
+
+.af-invite-form__field input:focus {
+	border-color: var(--verde);
+	box-shadow: 0 0 0 4px var(--verde-focus);
+}
+
+.af-invite-form__hint {
+	font-size: .8125rem;
+	color: var(--danger);
+	margin-top: 2px;
+}
+
+.af-invite-form__btn {
+	margin-top: 10px;
+	min-height: 52px;
+	padding: 0 24px;
+	background: linear-gradient(135deg, var(--verde) 0%, var(--verde-dark) 100%);
+	color: #fff;
+	border: none;
+	border-radius: 999px;
+	font-size: 1rem;
+	font-weight: 700;
+	font-family: inherit;
+	cursor: pointer;
+	width: 100%;
+	box-shadow: 0 10px 24px rgba(107, 168, 71, 0.32);
+	transition: filter 0.15s, box-shadow 0.15s, opacity 0.15s;
+	letter-spacing: -0.01em;
+}
+
+.af-invite-form__btn:hover:not(:disabled):not([aria-busy="true"]) {
+	filter: brightness(1.06);
+	box-shadow: 0 12px 28px rgba(107, 168, 71, 0.4);
+}
+
+.af-invite-form__btn:focus-visible {
+	outline: 3px solid var(--salvia);
+	outline-offset: 3px;
+}
+
+.af-invite-form__btn:disabled,
+.af-invite-form__btn[aria-busy="true"] { opacity: .6; cursor: not-allowed; }
+
+@media (max-width: 479px) {
+	.af-invite-card { padding: 32px 24px 36px; border-radius: 20px; }
+	.af-invite-card__title { font-size: 1.3rem; }
+}
 </style>
 		<?php
 	}
 
-	/** Outputs inline JS for client-side validation and loading state. */
+	/** Outputs inline JS for client-side validation, GSAP animations and loading state. */
 	private static function render_page_scripts(): void {
 		?>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" integrity="sha512-7eHRwcbYkK4d+CEGEEMvTBxpBZbTUZk04TDPxBmV0Zvy2MFHJ3xLsWfBMO+MpAbN7L1+bRJdPbhiCfABoVbg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
 (function () {
-	var form    = document.querySelector('.af-invite-form');
-	var passEl  = document.getElementById('af-password');
-	var confEl  = document.getElementById('af-password-confirm');
-	var hint    = document.getElementById('af-pass-mismatch');
-	var btn     = document.querySelector('.af-invite-form__btn');
+	/* ── Validation ── */
+	var form   = document.querySelector('.af-invite-form');
+	var passEl = document.getElementById('af-password');
+	var confEl = document.getElementById('af-password-confirm');
+	var hint   = document.getElementById('af-pass-mismatch');
+	var btn    = document.querySelector('.af-invite-form__btn');
 
-	if ( ! form ) { return; }
+	if (form) {
+		function checkMatch() {
+			var mismatch = passEl.value && confEl.value && passEl.value !== confEl.value;
+			hint.hidden  = !mismatch;
+			confEl.setCustomValidity(mismatch ? hint.textContent : '');
+		}
+		passEl.addEventListener('input', checkMatch);
+		confEl.addEventListener('input', checkMatch);
 
-	function checkMatch() {
-		var mismatch = passEl.value && confEl.value && passEl.value !== confEl.value;
-		hint.hidden  = ! mismatch;
-		confEl.setCustomValidity( mismatch ? hint.textContent : '' );
+		form.addEventListener('submit', function (e) {
+			checkMatch();
+			if (!form.checkValidity()) {
+				e.preventDefault();
+				form.reportValidity();
+				return;
+			}
+			btn.disabled = true;
+			btn.setAttribute('aria-busy', 'true');
+			btn.textContent = <?php echo wp_json_encode( __( 'Creando cuenta…', 'arriendo-facil' ) ); ?>;
+		});
 	}
 
-	passEl.addEventListener('input', checkMatch);
-	confEl.addEventListener('input', checkMatch);
+	/* ── GSAP entrance animation ── */
+	if (typeof gsap === 'undefined') { return; }
 
-	form.addEventListener('submit', function (e) {
-		checkMatch();
-		if ( ! form.checkValidity() ) {
-			e.preventDefault();
-			form.reportValidity();
-			return;
-		}
-		btn.disabled = true;
-		btn.setAttribute('aria-busy', 'true');
-		btn.textContent = <?php echo wp_json_encode( __( 'Creando cuenta…', 'arriendo-facil' ) ); ?>;
-	});
+	var card   = document.querySelector('.af-invite-card');
+	var logo   = document.querySelector('.af-invite-card__logo');
+	var title  = document.querySelector('.af-invite-card__title');
+	var sub    = document.querySelector('.af-invite-card__sub');
+	var alert  = document.querySelector('.af-invite-card__alert');
+	var fields = document.querySelectorAll('.af-invite-form__field, .af-invite-form__btn');
+	var errorIcon = document.querySelector('.af-invite-card__error-icon');
+
+	var tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+
+	// Card pop-in
+	tl.fromTo(card,
+		{ opacity: 0, y: 24, scale: 0.97 },
+		{ opacity: 1, y: 0,  scale: 1, duration: 0.55 }
+	);
+
+	// Logo bounce
+	if (logo) {
+		tl.fromTo(logo,
+			{ opacity: 0, scale: 0.6 },
+			{ opacity: 1, scale: 1,  duration: 0.4, ease: 'back.out(2)' },
+			'-=0.3'
+		);
+	}
+	if (errorIcon) {
+		tl.fromTo(errorIcon,
+			{ opacity: 0, scale: 0.6 },
+			{ opacity: 1, scale: 1, duration: 0.4, ease: 'back.out(2)' },
+			'-=0.3'
+		);
+	}
+
+	// Title + subtitle
+	var headings = [title, sub, alert].filter(Boolean);
+	if (headings.length) {
+		tl.fromTo(headings,
+			{ opacity: 0, y: 12 },
+			{ opacity: 1, y: 0, duration: 0.4, stagger: 0.08 },
+			'-=0.2'
+		);
+	}
+
+	// Form fields stagger
+	if (fields.length) {
+		tl.fromTo(fields,
+			{ opacity: 0, y: 14 },
+			{ opacity: 1, y: 0, duration: 0.35, stagger: 0.07 },
+			'-=0.15'
+		);
+	}
+
+	// Button hover bounce (only while not loading)
+	if (btn) {
+		btn.addEventListener('mouseenter', function () {
+			if (!btn.disabled && btn.getAttribute('aria-busy') !== 'true') {
+				gsap.to(btn, { scale: 1.02, duration: 0.18, ease: 'power1.out' });
+			}
+		});
+		btn.addEventListener('mouseleave', function () {
+			gsap.to(btn, { scale: 1, duration: 0.22, ease: 'power1.inOut' });
+		});
+	}
 }());
 </script>
 		<?php

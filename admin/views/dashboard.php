@@ -44,6 +44,19 @@ $current_tab = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : ''; // php
 if ( 'equipo' === $current_tab && $is_org_admin && $org ) {
 	echo '<div class="wrap af-shell af-panel">';
 	echo '<hr class="wp-header-end" />';
+	// Tab navigation for the equipo screen.
+	$panel_url = admin_url( 'admin.php?page=arriendo-facil' );
+	$team_url  = admin_url( 'admin.php?page=arriendo-facil&tab=equipo' );
+	echo '<nav class="af-org-tabs" aria-label="' . esc_attr__( 'Secciones empresariales', 'arriendo-facil' ) . '">'
+		. '<a href="' . esc_url( $panel_url ) . '" class="af-org-tabs__item">'
+		. '<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" width="16" height="16" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.5"/></svg>'
+		. esc_html__( 'Panel', 'arriendo-facil' )
+		. '</a>'
+		. '<a href="' . esc_url( $team_url ) . '" class="af-org-tabs__item is-active" aria-current="page">'
+		. '<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" width="16" height="16" aria-hidden="true"><path d="M13 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM7 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" stroke-width="1.5"/><path d="M1 17c0-2.761 2.686-5 6-5M13 12c3.314 0 6 2.239 6 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>'
+		. esc_html__( 'Mi Equipo', 'arriendo-facil' )
+		. '</a>'
+		. '</nav>';
 	require ARRIENDO_FACIL_PLUGIN_DIR . 'admin/views/partials/org-team.php';
 	echo '</div>';
 	return;
@@ -331,6 +344,19 @@ $money = static function ( $amount ) {
 		<?php endif; ?>
 	</header>
 	<hr class="wp-header-end" />
+
+	<?php if ( $is_org_admin && $org ) : ?>
+	<nav class="af-org-tabs" aria-label="<?php esc_attr_e( 'Secciones empresariales', 'arriendo-facil' ); ?>">
+		<a href="<?php echo esc_url( admin_url( 'admin.php?page=arriendo-facil' ) ); ?>" class="af-org-tabs__item is-active" aria-current="page">
+			<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" width="16" height="16" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.5"/></svg>
+			<?php esc_html_e( 'Panel', 'arriendo-facil' ); ?>
+		</a>
+		<a href="<?php echo esc_url( admin_url( 'admin.php?page=arriendo-facil&tab=equipo' ) ); ?>" class="af-org-tabs__item">
+			<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" width="16" height="16" aria-hidden="true"><path d="M13 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM7 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" stroke-width="1.5"/><path d="M1 17c0-2.761 2.686-5 6-5M13 12c3.314 0 6 2.239 6 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+			<?php esc_html_e( 'Mi Equipo', 'arriendo-facil' ); ?>
+		</a>
+	</nav>
+	<?php endif; ?>
 
 	<?php if ( $is_org_member && $org ) : ?>
 		<?php

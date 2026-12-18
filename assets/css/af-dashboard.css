@@ -1148,3 +1148,48 @@
 	justify-content: center;
 	margin-bottom: 16px;
 }
+
+/* ── Org admin tab navigation ──────────────────────────────────── */
+.af-org-tabs {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-bottom: 20px;
+	border-bottom: 2px solid var(--af-border, #E5E7EB);
+	padding-bottom: 0;
+}
+
+.af-org-tabs__item {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding: 10px 16px;
+	font-size: .875rem;
+	font-weight: 500;
+	color: var(--af-text-muted, #6B7280);
+	text-decoration: none;
+	border-radius: 6px 6px 0 0;
+	border-bottom: 2px solid transparent;
+	margin-bottom: -2px;
+	transition: color .15s, border-color .15s;
+}
+
+.af-org-tabs__item:hover {
+	color: var(--af-text, #111827);
+	border-bottom-color: var(--af-border, #E5E7EB);
+}
+
+.af-org-tabs__item.is-active {
+	color: var(--af-brand, #4F46E5);
+	border-bottom-color: var(--af-brand, #4F46E5);
+	font-weight: 600;
+}
+
+.af-org-tabs__item svg {
+	flex-shrink: 0;
+	opacity: .7;
+}
+
+.af-org-tabs__item.is-active svg {
+	opacity: 1;
+}

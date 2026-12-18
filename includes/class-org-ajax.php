@@ -312,10 +312,10 @@ class Arriendo_Facil_Org_Ajax {
 			wp_send_json_error( array( 'message' => __( 'Token inválido.', 'arriendo-facil' ) ), 400 );
 		}
 
-		$result = Arriendo_Facil_Org_Invite::revoke( $token_hash );
+		$revoked = Arriendo_Facil_Org_Invite::revoke_by_hash( $token_hash );
 
-		if ( is_wp_error( $result ) ) {
-			wp_send_json_error( array( 'message' => $result->get_error_message() ), 422 );
+		if ( ! $revoked ) {
+			wp_send_json_error( array( 'message' => __( 'Invitación no encontrada o ya fue procesada.', 'arriendo-facil' ) ), 404 );
 		}
 
 		wp_send_json_success( array( 'message' => __( 'Invitación revocada.', 'arriendo-facil' ) ) );
@@ -339,7 +339,9 @@ class Arriendo_Facil_Org_Ajax {
 		}
 
 		$org      = self::require_org_admin_scope( $target_id );
-		$post_ids = Arriendo_Facil_Organization::get_member_property_ids( $target_id );
+		$post_ids = class_exists( 'Arriendo_Facil_Org_Dashboard' )
+			? Arriendo_Facil_Org_Dashboard::get_member_property_ids( $target_id )
+			: array();
 		$result   = Arriendo_Facil_Organization::remove_with_unassign( (int) $org->id, $target_id, $post_ids );
 
 		if ( is_wp_error( $result ) ) {

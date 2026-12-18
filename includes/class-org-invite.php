@@ -244,13 +244,27 @@ class Arriendo_Facil_Org_Invite {
 	 * @return bool True if a row was updated, false otherwise.
 	 */
 	public static function revoke( string $token ): bool {
+		return self::revoke_by_hash( self::hash_token( $token ) );
+	}
+
+	/**
+	 * Revokes a pending invitation by its stored token hash.
+	 *
+	 * Used by the AJAX handler which only has access to the hashed value
+	 * (as returned by get_pending() — the raw token is never stored in the
+	 * admin UI for security reasons).
+	 *
+	 * @param string $token_hash SHA-256 hex string stored in the DB.
+	 * @return bool True when a row was updated.
+	 */
+	public static function revoke_by_hash( string $token_hash ): bool {
 		global $wpdb;
 
 		$affected = $wpdb->update(
 			$wpdb->prefix . self::TABLE,
 			array( 'status' => self::STATUS_REVOKED ),
 			array(
-				'token_hash' => self::hash_token( $token ),
+				'token_hash' => $token_hash,
 				'status'     => self::STATUS_PENDING,
 			)
 		);

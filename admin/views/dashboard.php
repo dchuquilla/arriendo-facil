@@ -35,6 +35,17 @@ if ( $is_org_member ) {
 		: array();
 }
 
+// ── Tab routing (Fase 3) ─────────────────────────────────────────────────
+$current_tab = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+if ( 'equipo' === $current_tab && $is_org_admin && $org ) {
+	echo '<div class="wrap af-shell af-panel">';
+	echo '<hr class="wp-header-end" />';
+	require ARRIENDO_FACIL_PLUGIN_DIR . 'admin/views/partials/org-team.php';
+	echo '</div>';
+	return;
+}
+
 $scope_ids    = Arriendo_Facil_Tenancy::accessible_accommodation_ids();
 $has_ledger   = class_exists( 'Arriendo_Facil_Billing_Ledger' );
 $today        = current_time( 'Y-m-d' );

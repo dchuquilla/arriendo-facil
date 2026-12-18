@@ -240,11 +240,14 @@ if ( ! class_exists( 'WPDB_Stub' ) ) {
 			return $this->_query_mem( (string) $query );
 		}
 
-		/** Updates matching rows in TRACKED tables; returns 1 for untracked tables. */
+		/** Updates matching rows in TRACKED tables; returns 1 for untracked, 0 for tracked-but-empty. */
 		public function update( $table, $data, $where, $format = null, $where_format = null ) {
 			$bare = self::strip_prefix( $table );
-			if ( ! in_array( $bare, self::TRACKED, true ) || ! isset( self::$_mem[ $bare ] ) ) {
+			if ( ! in_array( $bare, self::TRACKED, true ) ) {
 				return 1;
+			}
+			if ( ! isset( self::$_mem[ $bare ] ) ) {
+				return 0;
 			}
 			$count = 0;
 			foreach ( self::$_mem[ $bare ] as $id => &$row ) {

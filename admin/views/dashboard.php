@@ -270,7 +270,7 @@ $has_revenue = array_sum( $revenue['values'] ) > 0;
 // ── Saludo ───────────────────────────────────────────────────────────────
 $hour       = (int) current_time( 'H' );
 $greeting   = $hour < 12 ? __( 'Buenos días', 'arriendo-facil' ) : ( $hour < 19 ? __( 'Buenas tardes', 'arriendo-facil' ) : __( 'Buenas noches', 'arriendo-facil' ) );
-$first_name = $current_user->first_name ? $current_user->first_name : $current_user->display_name;
+$first_name = strtok( $current_user->display_name ?: $current_user->user_login, ' ' );
 $day_names  = array( 'domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado' );
 $mon_names  = array( 1 => 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre' );
 $today_str  = ucfirst( $day_names[ (int) wp_date( 'w' ) ] ) . ', ' . wp_date( 'j' ) . ' de ' . $mon_names[ (int) wp_date( 'n' ) ];

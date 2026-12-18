@@ -205,7 +205,7 @@ $member_count    = count( $member_rows );
 	vertical-align: middle;
 }
 .af-org-panel__table tr:last-child td { border-bottom: none; }
-.af-org-panel__col--num { text-align: right; }
+.af-org-panel__col--num { text-align: right; width: 120px; }
 .af-org-panel__email {
 	display: block;
 	font-size: .8125rem;

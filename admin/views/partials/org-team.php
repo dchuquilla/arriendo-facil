@@ -20,7 +20,12 @@ $org_nonce = wp_create_nonce( Arriendo_Facil_Org_Ajax::NONCE_ACTION );
 <section class="af-org-team" id="af-org-team" aria-labelledby="af-org-team-title">
 
 	<header class="af-org-team__head">
-		<h2 class="af-org-team__title" id="af-org-team-title"><?php esc_html_e( 'Mi Equipo', 'arriendo-facil' ); ?></h2>
+		<div class="af-org-team__head-left">
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=arriendo-facil' ) ); ?>" class="button af-org-team__back">
+				&#8592; <?php esc_html_e( 'Volver al panel', 'arriendo-facil' ); ?>
+			</a>
+			<h2 class="af-org-team__title" id="af-org-team-title"><?php esc_html_e( 'Mi Equipo', 'arriendo-facil' ); ?></h2>
+		</div>
 		<button type="button" class="button button-primary" id="af-invite-toggle" aria-expanded="false" aria-controls="af-invite-form-wrap">
 			<?php esc_html_e( '+ Invitar miembro', 'arriendo-facil' ); ?>
 		</button>
@@ -195,6 +200,8 @@ $org_nonce = wp_create_nonce( Arriendo_Facil_Org_Ajax::NONCE_ACTION );
 .af-org-team { margin: 0 0 28px; }
 .af-org-team__actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .af-org-team__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.af-org-team__head-left { display: flex; flex-direction: column; gap: 6px; }
+.af-org-team__back { font-size: .8125rem !important; }
 .af-org-team__title { font-size: 1.1rem; font-weight: 700; margin: 0; color: var(--af-text, #111827); }
 .af-org-team__invite-wrap { margin-bottom: 20px; padding: 20px; background: var(--af-surface-alt, #F9FAFB); border: 1px solid var(--af-border, #E5E7EB); border-radius: 8px; }
 .af-org-team__invite-fields { display: flex; gap: 12px; flex-wrap: wrap; }

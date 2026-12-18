@@ -28,8 +28,11 @@ $org             = $is_empresarial && class_exists( 'Arriendo_Facil_Organization
 $is_org_admin    = $org && Arriendo_Facil_Organization::is_org_admin( $uid );
 $is_org_member   = ! $is_org_admin && class_exists( 'Arriendo_Facil_Organization' ) && Arriendo_Facil_Organization::is_org_member( $uid );
 
-// Caso C: org member — scope filtered to their own properties.
+// Caso C: org member — load their org and filter scope to their own properties.
 if ( $is_org_member ) {
+	if ( ! $org ) {
+		$org = Arriendo_Facil_Organization::get_org_for_user( $uid );
+	}
 	$member_prop_ids = class_exists( 'Arriendo_Facil_Org_Dashboard' )
 		? Arriendo_Facil_Org_Dashboard::get_member_property_ids( $uid )
 		: array();
@@ -307,21 +310,59 @@ $money = static function ( $amount ) {
 			<span class="af-panel__eyebrow"><?php echo esc_html( $today_str ); ?></span>
 			<h1 class="af-panel__title"><?php echo esc_html( sprintf( /* translators: 1: greeting, 2: first name */ __( '%1$s, %2$s', 'arriendo-facil' ), $greeting, $first_name ) ); ?></h1>
 		</div>
+		<?php if ( ! $is_org_member ) : ?>
 		<a href="<?php echo esc_url( admin_url( 'post-new.php?post_type=accommodation' ) ); ?>" class="button af-btn af-btn--primary">
 			<span class="af-btn__icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
 			<?php esc_html_e( 'Nuevo inmueble', 'arriendo-facil' ); ?>
 		</a>
+		<?php endif; ?>
 	</header>
 	<hr class="wp-header-end" />
 
-	<?php if ( $is_empresarial && ! $org ) : ?>
+	<?php if ( $is_org_member && $org ) : ?>
+		<?php
+		$org_display = esc_html( $org->company_name ?: $org->name );
+		$member_role_label = Arriendo_Facil_Organization::is_org_admin( $uid )
+			? __( 'Co-administrador', 'arriendo-facil' )
+			: __( 'Miembro del equipo', 'arriendo-facil' );
+		?>
+		<div class="af-member-banner">
+			<div class="af-member-banner__left">
+				<span class="af-member-banner__icon" aria-hidden="true">
+					<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" width="18" height="18">
+						<path d="M2 17v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+						<circle cx="10" cy="7" r="4" stroke="currentColor" stroke-width="1.5"/>
+					</svg>
+				</span>
+				<div class="af-member-banner__info">
+					<span class="af-member-banner__label"><?php esc_html_e( 'Organización', 'arriendo-facil' ); ?></span>
+					<strong class="af-member-banner__org"><?php echo $org_display; ?></strong>
+				</div>
+			</div>
+			<span class="af-member-banner__badge"><?php echo esc_html( $member_role_label ); ?></span>
+		</div>
+	<?php elseif ( $is_empresarial && ! $org ) : ?>
 		<?php require ARRIENDO_FACIL_PLUGIN_DIR . 'admin/views/partials/org-onboarding.php'; ?>
 	<?php elseif ( $is_org_admin && $org ) : ?>
 		<?php require ARRIENDO_FACIL_PLUGIN_DIR . 'admin/views/partials/org-dashboard.php'; ?>
 	<?php endif; ?>
 
 
-	<?php if ( 0 === $property_total ) : ?>
+	<?php if ( 0 === $property_total && $is_org_member ) : ?>
+
+		<section class="af-pcard af-pstart af-pstart--member">
+			<div class="af-pstart__member-icon" aria-hidden="true">
+				<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" width="48" height="48">
+					<rect width="48" height="48" rx="12" fill="var(--af-brand-light, #E0E7FF)" fill-opacity=".6"/>
+					<path d="M18 32v-2a6 6 0 0 1 6-6h0a6 6 0 0 1 6 6v2" stroke="var(--af-brand, #4F46E5)" stroke-width="1.8" stroke-linecap="round"/>
+					<circle cx="24" cy="20" r="5" stroke="var(--af-brand, #4F46E5)" stroke-width="1.8"/>
+				</svg>
+			</div>
+			<h2 class="af-pcard__title"><?php esc_html_e( 'Todavía no tienes propiedades asignadas', 'arriendo-facil' ); ?></h2>
+			<p class="af-pcard__sub"><?php esc_html_e( 'El Gestor Empresarial de tu organización debe asignarte inmuebles para que aparezcan aquí.', 'arriendo-facil' ); ?></p>
+		</section>
+
+	<?php elseif ( 0 === $property_total ) : ?>
 
 		<section class="af-pcard af-pstart">
 			<h2 class="af-pcard__title"><?php esc_html_e( 'Empecemos por lo básico', 'arriendo-facil' ); ?></h2>

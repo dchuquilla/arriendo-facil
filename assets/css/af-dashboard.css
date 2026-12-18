@@ -1077,3 +1077,74 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
+
+/* ── Org Member Banner ─────────────────────────────────────────── */
+.af-member-banner {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+	padding: 14px 20px;
+	background: var(--af-surface, #fff);
+	border: 1px solid var(--af-border, #E5E7EB);
+	border-left: 4px solid var(--af-brand, #4F46E5);
+	border-radius: 10px;
+	margin-bottom: 20px;
+}
+
+.af-member-banner__left {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.af-member-banner__icon {
+	flex-shrink: 0;
+	color: var(--af-brand, #4F46E5);
+	opacity: .75;
+}
+
+.af-member-banner__info {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.af-member-banner__label {
+	font-size: .6875rem;
+	font-weight: 600;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+	color: var(--af-text-muted, #6B7280);
+}
+
+.af-member-banner__org {
+	font-size: .9375rem;
+	font-weight: 700;
+	color: var(--af-text, #111827);
+}
+
+.af-member-banner__badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 4px 12px;
+	background: rgba(79, 70, 229, 0.08);
+	color: var(--af-brand, #4F46E5);
+	border-radius: 999px;
+	font-size: .75rem;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+/* Member empty state */
+.af-pstart--member {
+	text-align: center;
+	padding: 48px 32px;
+}
+
+.af-pstart__member-icon {
+	display: flex;
+	justify-content: center;
+	margin-bottom: 16px;
+}

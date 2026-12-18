@@ -285,7 +285,7 @@ class Arriendo_Facil_Org_Invite_Page {
 	): void {
 		$email     = esc_html( $invite->email );
 		$nonce_val = wp_create_nonce( 'af_invite_accept' );
-		$logo_url  = esc_url( plugins_url( 'assets/images/logo.png', ARRIENDO_FACIL_PLUGIN_FILE ) );
+		$logo_url  = esc_url( ARRIENDO_FACIL_PLUGIN_URL . 'assets/images/logo.png' );
 		?>
 <!doctype html>
 <html lang="es">

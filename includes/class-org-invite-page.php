@@ -248,7 +248,11 @@ class Arriendo_Facil_Org_Invite_Page {
 			if ( is_wp_error( $result ) ) {
 				self::render_registration_form( $invite, $result->get_error_message(), $data );
 			} else {
-				wp_safe_redirect( admin_url( 'admin.php?page=arriendo-facil' ) );
+				// af_org_member does not have manage_options — send them to the frontend.
+				$dest = current_user_can( 'manage_options' )
+					? admin_url( 'admin.php?page=arriendo-facil' )
+					: home_url( '/?af_bienvenido=1' );
+				wp_safe_redirect( $dest );
 			}
 			return;
 		}

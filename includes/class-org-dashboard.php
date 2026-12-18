@@ -137,13 +137,29 @@ class Arriendo_Facil_Org_Dashboard {
 			return array();
 		}
 
-		$ids = (array) $wpdb->get_col( $wpdb->prepare(
+		// Properties explicitly linked to the org (created after the org was set up).
+		$explicit = (array) $wpdb->get_col( $wpdb->prepare(
 			"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %d",
 			Arriendo_Facil_Organization::META_ACCOMMODATION_ORG,
 			$org_id
 		) );
 
-		return array_values( array_map( 'intval', $ids ) );
+		// Properties owned by any active member (created before explicit linking was in place).
+		$members    = Arriendo_Facil_Organization::get_members( $org_id );
+		$member_ids = array_map( fn( $m ) => (int) $m->user_id, $members );
+		$member_owned = array();
+		foreach ( $member_ids as $uid ) {
+			$owned = (array) $wpdb->get_col( $wpdb->prepare(
+				"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_af_owner_id' AND meta_value = %d",
+				$uid
+			) );
+			$member_owned = array_merge( $member_owned, $owned );
+		}
+
+		return array_values( array_unique( array_map(
+			'intval',
+			array_merge( $explicit, $member_owned )
+		) ) );
 	}
 
 	/**
@@ -249,18 +265,37 @@ class Arriendo_Facil_Org_Dashboard {
 	 * Includes all active members (admin + member roles).
 	 *
 	 * @param int $org_id Organization ID.
-	 * @return array<int, array{user_id: int, property_count: int, tenant_count: int}>
+	 * @return array<int, array{user_id: int, property_count: int, tenant_count: int, paid_this_month: float}>
 	 */
 	public static function get_member_rows( int $org_id ): array {
+		global $wpdb;
+
 		$members = Arriendo_Facil_Organization::get_members( $org_id );
 		$rows    = array();
+		$period  = current_time( 'Y-m' );
+		$charges = $wpdb->prefix . 'af_charges';
+		$leases  = $wpdb->prefix . 'af_leases';
 
 		foreach ( $members as $member ) {
-			$uid    = (int) $member->user_id;
+			$uid      = (int) $member->user_id;
+			$prop_ids = self::get_member_property_ids( $uid );
+			$paid     = 0.0;
+
+			if ( ! empty( $prop_ids ) ) {
+				$ids_in = implode( ',', array_map( 'intval', $prop_ids ) );
+				$paid   = (float) $wpdb->get_var( $wpdb->prepare(
+					"SELECT COALESCE(SUM(amount_paid),0) FROM {$charges}
+					 WHERE period = %s AND status <> 'void'
+					 AND lease_id IN (SELECT id FROM {$leases} WHERE accommodation_id IN ({$ids_in}))", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+					$period
+				) );
+			}
+
 			$rows[] = array(
-				'user_id'        => $uid,
-				'property_count' => count( self::get_member_property_ids( $uid ) ),
-				'tenant_count'   => self::get_member_tenant_count( $uid, $org_id ),
+				'user_id'          => $uid,
+				'property_count'   => count( $prop_ids ),
+				'tenant_count'     => self::get_member_tenant_count( $uid, $org_id ),
+				'paid_this_month'  => $paid,
 			);
 		}
 

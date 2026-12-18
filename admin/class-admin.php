@@ -718,7 +718,11 @@ class Arriendo_Facil_Admin {
 	 * @return bool
 	 */
 	private function is_restricted_portal_user() {
-		return $this->is_restricted_owner() || $this->is_restricted_tenant();
+		if ( $this->is_restricted_owner() || $this->is_restricted_tenant() ) {
+			return true;
+		}
+		$roles = (array) wp_get_current_user()->roles;
+		return in_array( 'af_org_member', $roles, true );
 	}
 
 	/**
@@ -1814,6 +1818,17 @@ array(
 		if ( 'edit.php' !== $pagenow || 'accommodation' !== $typenow ) {
 			return;
 		}
+
+		$roles = (array) wp_get_current_user()->roles;
+		if ( in_array( 'af_org_member', $roles, true ) ) {
+			$ids = class_exists( 'Arriendo_Facil_Org_Dashboard' )
+				? Arriendo_Facil_Org_Dashboard::get_member_property_ids( get_current_user_id() )
+				: array();
+			// get_member_property_ids returns owned + assigned; [0] prevents showing all when empty.
+			$query->set( 'post__in', ! empty( $ids ) ? $ids : array( 0 ) );
+			return;
+		}
+
 		if ( ! $this->is_restricted_owner() ) {
 			return;
 		}

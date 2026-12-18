@@ -156,10 +156,14 @@ class Arriendo_Facil_Org_Invite_Page {
 			return $validation;
 		}
 
+		$full_name   = sanitize_text_field( $data['display_name'] );
+		$name_parts  = explode( ' ', $full_name, 2 );
 		$user_id = Arriendo_Facil_Org_Invite::accept(
 			$token,
 			array(
-				'display_name' => sanitize_text_field( $data['display_name'] ),
+				'display_name' => $full_name,
+				'first_name'   => $name_parts[0] ?? '',
+				'last_name'    => $name_parts[1] ?? '',
 				'user_pass'    => $data['password'],
 			)
 		);

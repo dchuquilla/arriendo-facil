@@ -669,10 +669,21 @@ class Arriendo_Facil_Accommodation {
 
 		$current_user_id = get_current_user_id();
 		$is_owner_user   = self::user_is_owner( $current_user_id );
+		$user_roles      = (array) ( get_userdata( $current_user_id )->roles ?? array() );
+		$is_org_member   = in_array( 'af_org_member', $user_roles, true );
 
 		// Keep owner/accommodation link consistent.
-		if ( $is_owner_user ) {
+		// Org members are individual managers within the org: their created properties link to them.
+		if ( $is_owner_user || $is_org_member ) {
 			update_post_meta( $post_id, '_af_owner_id', $current_user_id );
+		}
+
+		// Link property to the member's organization so org-wide queries find it.
+		if ( $is_org_member && class_exists( 'Arriendo_Facil_Organization' ) ) {
+			$member_org = Arriendo_Facil_Organization::get_org_for_user( $current_user_id );
+			if ( $member_org ) {
+				update_post_meta( $post_id, Arriendo_Facil_Organization::META_ACCOMMODATION_ORG, (int) $member_org->id );
+			}
 		}
 
 		$fields = array(

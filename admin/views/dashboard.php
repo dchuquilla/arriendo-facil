@@ -49,7 +49,19 @@ if ( 'equipo' === $current_tab && $is_org_admin && $org ) {
 	return;
 }
 
-$scope_ids    = Arriendo_Facil_Tenancy::accessible_accommodation_ids();
+$scope_ids = Arriendo_Facil_Tenancy::accessible_accommodation_ids();
+
+// Org admin: override scope to include ALL org properties (all members + own).
+if ( $is_org_admin && $org && class_exists( 'Arriendo_Facil_Org_Dashboard' ) ) {
+	$org_ids   = Arriendo_Facil_Org_Dashboard::get_org_property_ids( (int) $org->id );
+	$scope_ids = ! empty( $org_ids ) ? $org_ids : array( 0 );
+}
+
+// Org member: override scope to their own assigned + created properties.
+if ( $is_org_member && isset( $member_prop_ids ) ) {
+	$scope_ids = ! empty( $member_prop_ids ) ? $member_prop_ids : array( 0 );
+}
+
 $has_ledger   = class_exists( 'Arriendo_Facil_Billing_Ledger' );
 $today        = current_time( 'Y-m-d' );
 $period       = current_time( 'Y-m' );
@@ -273,7 +285,8 @@ $has_revenue = array_sum( $revenue['values'] ) > 0;
 // ── Saludo ───────────────────────────────────────────────────────────────
 $hour       = (int) current_time( 'H' );
 $greeting   = $hour < 12 ? __( 'Buenos días', 'arriendo-facil' ) : ( $hour < 19 ? __( 'Buenas tardes', 'arriendo-facil' ) : __( 'Buenas noches', 'arriendo-facil' ) );
-$first_name = strtok( $current_user->display_name ?: $current_user->user_login, ' ' );
+$first_name = get_user_meta( $uid, 'first_name', true )
+	?: strtok( $current_user->display_name ?: $current_user->user_login, ' ' );
 $day_names  = array( 'domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado' );
 $mon_names  = array( 1 => 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre' );
 $today_str  = ucfirst( $day_names[ (int) wp_date( 'w' ) ] ) . ', ' . wp_date( 'j' ) . ' de ' . $mon_names[ (int) wp_date( 'n' ) ];

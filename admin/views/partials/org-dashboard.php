@@ -68,7 +68,12 @@ $member_count    = count( $member_rows );
 		</div>
 	</div>
 
-	<?php if ( ! empty( $member_rows ) ) : ?>
+	<?php
+	// Exclude the org owner from the member rows — they're the admin, not a subordinate.
+	$owner_uid    = (int) $org->owner_user_id;
+	$team_rows    = array_values( array_filter( $member_rows, fn( $r ) => (int) $r['user_id'] !== $owner_uid ) );
+	?>
+	<?php if ( ! empty( $team_rows ) ) : ?>
 	<div class="af-org-panel__table-wrap">
 		<table class="af-org-panel__table" role="table">
 			<thead>
@@ -76,13 +81,19 @@ $member_count    = count( $member_rows );
 					<th><?php esc_html_e( 'Miembro', 'arriendo-facil' ); ?></th>
 					<th class="af-org-panel__col--num"><?php esc_html_e( 'Inmuebles', 'arriendo-facil' ); ?></th>
 					<th class="af-org-panel__col--num"><?php esc_html_e( 'Inquilinos', 'arriendo-facil' ); ?></th>
+					<th class="af-org-panel__col--num"><?php esc_html_e( 'Cobrado este mes', 'arriendo-facil' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
-				<?php foreach ( $member_rows as $mrow ) :
+				<?php foreach ( $team_rows as $mrow ) :
 					$member_user = get_userdata( (int) $mrow['user_id'] );
 					if ( ! $member_user ) { continue; }
-					$display = $member_user->display_name ?: $member_user->user_login;
+					$display   = get_user_meta( (int) $mrow['user_id'], 'first_name', true )
+						? trim( get_user_meta( (int) $mrow['user_id'], 'first_name', true ) . ' ' . get_user_meta( (int) $mrow['user_id'], 'last_name', true ) )
+						: ( $member_user->display_name ?: $member_user->user_login );
+					$paid      = (float) ( $mrow['paid_this_month'] ?? 0.0 );
+					$paid_fmt  = '$' . number_format_i18n( $paid, 2 );
+					$paid_cls  = $paid > 0 ? 'is-positive' : '';
 				?>
 				<tr>
 					<td data-label="<?php esc_attr_e( 'Miembro', 'arriendo-facil' ); ?>">
@@ -94,6 +105,9 @@ $member_count    = count( $member_rows );
 					</td>
 					<td class="af-org-panel__col--num" data-label="<?php esc_attr_e( 'Inquilinos', 'arriendo-facil' ); ?>">
 						<?php echo esc_html( number_format_i18n( (int) $mrow['tenant_count'] ) ); ?>
+					</td>
+					<td class="af-org-panel__col--num <?php echo esc_attr( $paid_cls ); ?>" data-label="<?php esc_attr_e( 'Cobrado este mes', 'arriendo-facil' ); ?>">
+						<?php echo esc_html( $paid_fmt ); ?>
 					</td>
 				</tr>
 				<?php endforeach; ?>
@@ -206,6 +220,7 @@ $member_count    = count( $member_rows );
 }
 .af-org-panel__table tr:last-child td { border-bottom: none; }
 .af-org-panel__col--num { text-align: right; width: 120px; }
+.af-org-panel__col--num.is-positive { color: var(--af-positive, #2E7D32); font-weight: 600; }
 .af-org-panel__email {
 	display: block;
 	font-size: .8125rem;

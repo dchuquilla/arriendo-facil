@@ -75,7 +75,12 @@ $org_nonce = wp_create_nonce( Arriendo_Facil_Org_Ajax::NONCE_ACTION );
 			?>
 				<tr class="af-org-team__member-row" data-user-id="<?php echo esc_attr( $mem->user_id ); ?>">
 					<td data-label="<?php esc_attr_e( 'Miembro', 'arriendo-facil' ); ?>">
-						<strong><?php echo esc_html( $mem_user->display_name ?: $mem_user->user_login ); ?></strong>
+						<?php
+			$fn = get_user_meta( (int) $mem->user_id, 'first_name', true );
+			$ln = get_user_meta( (int) $mem->user_id, 'last_name', true );
+			$mem_display = $fn ? trim( $fn . ' ' . $ln ) : ( $mem_user->display_name ?: $mem_user->user_login );
+			?>
+			<strong><?php echo esc_html( $mem_display ); ?></strong>
 						<span class="af-org-team__email"><?php echo esc_html( $mem_user->user_email ); ?></span>
 					</td>
 					<td data-label="<?php esc_attr_e( 'Rol', 'arriendo-facil' ); ?>">
@@ -90,13 +95,13 @@ $org_nonce = wp_create_nonce( Arriendo_Facil_Org_Ajax::NONCE_ACTION );
 						<button type="button"
 							class="button af-org-team__perms-btn"
 							data-user-id="<?php echo esc_attr( $mem->user_id ); ?>"
-							data-user-name="<?php echo esc_attr( $mem_user->display_name ?: $mem_user->user_login ); ?>">
+							data-user-name="<?php echo esc_attr( $mem_display ); ?>">
 							<?php esc_html_e( 'Permisos', 'arriendo-facil' ); ?>
 						</button>
 						<button type="button"
 							class="button af-btn--danger af-org-team__remove-btn"
 							data-user-id="<?php echo esc_attr( $mem->user_id ); ?>"
-							data-user-name="<?php echo esc_attr( $mem_user->display_name ?: $mem_user->user_login ); ?>">
+							data-user-name="<?php echo esc_attr( $mem_display ); ?>">
 							<?php esc_html_e( 'Remover', 'arriendo-facil' ); ?>
 						</button>
 						<?php else : ?>

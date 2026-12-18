@@ -602,7 +602,7 @@ body.af-invite-page {
 	/** Outputs inline JS for client-side validation, GSAP animations and loading state. */
 	private static function render_page_scripts(): void {
 		?>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" integrity="sha512-7eHRwcbYkK4d+CEGEEMvTBxpBZbTUZk04TDPxBmV0Zvy2MFHJ3xLsWfBMO+MpAbN7L1+bRJdPbhiCfABoVbg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" integrity="sha512-7eHRwcbYkK4d9g/6tD/mhkf++eoTHwpNM9woBxtPUBWm67zeAfFC+HrdoE2GanKeocly/VxeLvIqwvCdk7qScg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
 (function () {
 	/* ── Validation ── */

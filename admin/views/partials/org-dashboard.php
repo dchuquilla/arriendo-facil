@@ -29,7 +29,7 @@ $member_count    = count( $member_rows );
 				<?php echo esc_html( $org->company_name ?: $org->name ); ?>
 			</h2>
 		</div>
-		<a href="<?php echo esc_url( admin_url( 'admin.php?page=af-panel&tab=equipo' ) ); ?>" class="button">
+		<a href="<?php echo esc_url( admin_url( 'admin.php?page=arriendo-facil&tab=equipo' ) ); ?>" class="button">
 			<?php esc_html_e( 'Gestionar equipo', 'arriendo-facil' ); ?>
 		</a>
 	</header>
@@ -45,7 +45,7 @@ $member_count    = count( $member_rows );
 			_n( 'Tienes %d inmueble sin asignar a ningún miembro.', 'Tienes %d inmuebles sin asignar a ningún miembro.', $sin_asignar, 'arriendo-facil' ),
 			$sin_asignar
 		) ); ?>
-		<a href="<?php echo esc_url( admin_url( 'admin.php?page=af-panel&tab=equipo' ) ); ?>"><?php esc_html_e( 'Asignar ahora', 'arriendo-facil' ); ?></a>
+		<a href="<?php echo esc_url( admin_url( 'admin.php?page=arriendo-facil&tab=equipo' ) ); ?>"><?php esc_html_e( 'Asignar ahora', 'arriendo-facil' ); ?></a>
 	</div>
 	<?php endif; ?>
 

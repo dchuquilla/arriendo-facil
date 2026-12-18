@@ -248,7 +248,7 @@ class Arriendo_Facil_Org_Invite_Page {
 			if ( is_wp_error( $result ) ) {
 				self::render_registration_form( $invite, $result->get_error_message(), $data );
 			} else {
-				wp_safe_redirect( admin_url( 'admin.php?page=af-panel' ) );
+				wp_safe_redirect( admin_url( 'admin.php?page=arriendo-facil' ) );
 			}
 			return;
 		}

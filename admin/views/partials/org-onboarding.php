@@ -143,7 +143,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 <script>
 (function () {
 	var NONCE   = <?php echo wp_json_encode( wp_create_nonce( Arriendo_Facil_Org_Ajax::NONCE_ACTION ) ); ?>;
-	var RELOAD  = <?php echo wp_json_encode( admin_url( 'admin.php?page=af-panel' ) ); ?>;
+	var RELOAD  = <?php echo wp_json_encode( admin_url( 'admin.php?page=arriendo-facil' ) ); ?>;
 
 	var form   = document.getElementById('af-org-onboarding-form');
 	var submit = document.getElementById('af-org-onboarding-submit');

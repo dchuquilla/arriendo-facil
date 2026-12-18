@@ -282,14 +282,38 @@ class Arriendo_Facil_Org_Ajax {
 		set_transient( $rate_key, $count + 1, HOUR_IN_SECONDS );
 
 		$invite_url = add_query_arg( 'af_invite', $result, home_url( '/' ) );
-		$org_name   = esc_html( $org->name );
+		$org_name   = $org->name;
 		$subject    = sprintf( __( 'Te invitaron a unirte a %s en Arriendo Fácil', 'arriendo-facil' ), $org_name );
-		$body       = sprintf(
-			__( "Hola,\n\nFuiste invitado a unirte a la organización %s en Arriendo Fácil.\n\nAcepta tu invitación aquí:\n%s\n\nEste link expira en 3 días.", 'arriendo-facil' ),
-			$org_name,
-			$invite_url
-		);
-		wp_mail( $email, $subject, $body );
+
+		if ( class_exists( 'Arriendo_Facil_Email' ) ) {
+			Arriendo_Facil_Email::send(
+				$email,
+				$subject,
+				array(
+					'preheader' => sprintf( __( 'Únete a %s en Arriendo Fácil', 'arriendo-facil' ), $org_name ),
+					'eyebrow'   => __( 'Invitación', 'arriendo-facil' ),
+					'title'     => __( '¡Tienes una invitación!', 'arriendo-facil' ),
+					'greeting'  => __( 'Hola,', 'arriendo-facil' ),
+					'body_text' => sprintf(
+						__( 'Fuiste invitado a unirte a la organización %s en Arriendo Fácil para gestionar propiedades de forma colaborativa.', 'arriendo-facil' ),
+						$org_name
+					),
+					'button'    => array(
+						'label' => __( 'Aceptar invitación', 'arriendo-facil' ),
+						'url'   => $invite_url,
+					),
+					'note'      => __( 'Este enlace expira en 3 días. Si no esperabas esta invitación, puedes ignorar este correo.', 'arriendo-facil' ),
+				),
+				Arriendo_Facil_Email::CAT_TRANSACTIONAL
+			);
+		} else {
+			$body = sprintf(
+				__( "Hola,\n\nFuiste invitado a unirte a la organización %s en Arriendo Fácil.\n\nAcepta tu invitación aquí:\n%s\n\nEste link expira en 3 días.", 'arriendo-facil' ),
+				$org_name,
+				$invite_url
+			);
+			wp_mail( $email, $subject, $body );
+		}
 
 		wp_send_json_success(
 			array(

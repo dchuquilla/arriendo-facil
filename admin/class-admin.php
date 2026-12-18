@@ -120,7 +120,7 @@ class Arriendo_Facil_Admin {
 		add_menu_page(
 			__( 'Arriendo Fácil', 'arriendo-facil' ),
 			__( 'Arriendo Fácil', 'arriendo-facil' ),
-			'edit_posts',
+			Arriendo_Facil_Tenancy::CAP,
 			'arriendo-facil',
 			array( $this, 'render_dashboard' ),
 			$menu_icon_svg,
@@ -131,7 +131,7 @@ class Arriendo_Facil_Admin {
 			'arriendo-facil',
 			__( 'Panel', 'arriendo-facil' ),
 			__( 'Panel', 'arriendo-facil' ),
-			'edit_posts',
+			Arriendo_Facil_Tenancy::CAP,
 			'arriendo-facil',
 			array( $this, 'render_dashboard' )
 		);
@@ -140,7 +140,7 @@ class Arriendo_Facil_Admin {
 			'arriendo-facil',
 			__( 'Catálogo de propiedades', 'arriendo-facil' ),
 			__( 'Catálogo', 'arriendo-facil' ),
-			'edit_posts',
+			Arriendo_Facil_Tenancy::CAP,
 			'af-catalog',
 			array( $this, 'render_catalog' )
 		);
@@ -158,7 +158,7 @@ class Arriendo_Facil_Admin {
 			'arriendo-facil',
 			__( 'Contratos', 'arriendo-facil' ),
 			__( 'Contratos', 'arriendo-facil' ),
-			'edit_posts',
+			Arriendo_Facil_Tenancy::CAP,
 			'af-leases',
 			array( $this, 'render_leases' )
 		);
@@ -194,7 +194,7 @@ class Arriendo_Facil_Admin {
 			'arriendo-facil',
 			__( 'Alertas operativas', 'arriendo-facil' ),
 			__( 'Alertas', 'arriendo-facil' ),
-			'edit_posts',
+			Arriendo_Facil_Tenancy::CAP,
 			'af-alerts-center',
 			array( $this, 'render_alerts' )
 		);
@@ -232,7 +232,7 @@ class Arriendo_Facil_Admin {
 			'arriendo-facil',
 			__( 'Inquilinos', 'arriendo-facil' ),
 			__( 'Inquilinos', 'arriendo-facil' ),
-			'edit_posts',
+			Arriendo_Facil_Tenancy::CAP,
 			'af-guests',
 			array( $this, 'render_guests' )
 		);
@@ -241,7 +241,7 @@ class Arriendo_Facil_Admin {
 			'arriendo-facil',
 			__( 'Calificación de Inquilinos', 'arriendo-facil' ),
 			__( 'Calificaciones', 'arriendo-facil' ),
-			'edit_posts',
+			Arriendo_Facil_Tenancy::CAP,
 			'af-reviews',
 			array( $this, 'render_reviews' )
 		);
@@ -1924,6 +1924,10 @@ array(
 		}
 
 		if ( in_array( 'af_property_admin', $roles, true ) && ! in_array( 'administrator', $roles, true ) ) {
+			return admin_url( 'admin.php?page=arriendo-facil' );
+		}
+
+		if ( in_array( 'af_org_member', $roles, true ) || in_array( 'af_org_admin', $roles, true ) ) {
 			return admin_url( 'admin.php?page=arriendo-facil' );
 		}
 

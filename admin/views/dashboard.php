@@ -375,11 +375,10 @@ $money = static function ( $amount ) {
 					<circle cx="10" cy="7" r="4" stroke="currentColor" stroke-width="1.5"/>
 				</svg>
 			</span>
-			<span class="af-member-banner__text">
+			<span class="af-member-banner__info">
 				<span class="af-member-banner__label"><?php esc_html_e( 'Organización', 'arriendo-facil' ); ?></span>
 				<strong class="af-member-banner__org"><?php echo $org_display; ?></strong>
 			</span>
-			<span class="af-member-banner__sep" aria-hidden="true"></span>
 			<span class="af-member-banner__badge"><?php echo esc_html( $member_role_label ); ?></span>
 		</div>
 	<?php elseif ( $is_empresarial && ! $org ) : ?>

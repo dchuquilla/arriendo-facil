@@ -515,17 +515,51 @@ class Arriendo_Facil_Properties_Page {
 			update_meta_cache( 'post', $ids );
 		}
 
+		// Org admin: load members list and existing assignments for the page's properties.
+		$current_uid    = get_current_user_id();
+		$is_org_admin   = class_exists( 'Arriendo_Facil_Organization' )
+			&& Arriendo_Facil_Organization::is_org_admin( $current_uid );
+		$org_members    = array();
+		$assigned_to    = array(); // post_id → member_user_id.
+
+		if ( $is_org_admin ) {
+			$org = Arriendo_Facil_Organization::get_org_for_user( $current_uid );
+			if ( $org ) {
+				$raw_members = Arriendo_Facil_Organization::get_members( (int) $org->id, true );
+				foreach ( $raw_members as $m ) {
+					if ( (int) $m->user_id === $current_uid ) {
+						continue; // Don't show the admin in the assignment dropdown.
+					}
+					$meta              = get_user_meta( (int) $m->user_id, 'af_contact_name', true );
+					$display           = $meta ?: ( get_userdata( (int) $m->user_id )->display_name ?? '' );
+					$org_members[]     = array(
+						'user_id' => (int) $m->user_id,
+						'name'    => $display,
+					);
+				}
+			}
+			foreach ( $ids as $pid ) {
+				$mid = (int) get_post_meta( $pid, Arriendo_Facil_Organization::META_ASSIGNED_MEMBER, true );
+				if ( $mid > 0 ) {
+					$assigned_to[ $pid ] = $mid;
+				}
+			}
+		}
+
 		$view = array(
-			'posts'    => $posts,
-			'query'    => $query,
-			'counts'   => $counts,
-			'filter'   => $filter,
-			'search'   => $search,
-			'order'    => $order,
-			'paged'    => $paged,
-			'notice'   => $notice,
-			'tenants'  => $tenants,
-			'owner_id' => Arriendo_Facil_Accommodation::user_is_owner() ? get_current_user_id() : 0,
+			'posts'       => $posts,
+			'query'       => $query,
+			'counts'      => $counts,
+			'filter'      => $filter,
+			'search'      => $search,
+			'order'       => $order,
+			'paged'       => $paged,
+			'notice'      => $notice,
+			'tenants'     => $tenants,
+			'owner_id'    => Arriendo_Facil_Accommodation::user_is_owner() ? get_current_user_id() : 0,
+			'is_org_admin'  => $is_org_admin,
+			'org_members'   => $org_members,   // [ ['user_id' => int, 'name' => string] ]
+			'assigned_to'   => $assigned_to,   // [ post_id => member_user_id ]
 		);
 
 		include ARRIENDO_FACIL_PLUGIN_DIR . 'admin/views/properties.php';

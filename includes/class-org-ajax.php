@@ -55,6 +55,9 @@ class Arriendo_Facil_Org_Ajax {
 		// Fase 5 — Org-admin dashboard: member detail + property detail modal.
 		add_action( 'wp_ajax_af_org_member_detail',   array( __CLASS__, 'handle_member_detail' ) );
 		add_action( 'wp_ajax_af_org_property_detail', array( __CLASS__, 'handle_property_detail' ) );
+
+		// Fase 6 — Property assignment from Inmuebles list.
+		add_action( 'wp_ajax_af_org_assign_property', array( __CLASS__, 'handle_assign_property' ) );
 	}
 
 	// ── Shared guards ─────────────────────────────────────────────────────────
@@ -554,5 +557,50 @@ class Arriendo_Facil_Org_Ajax {
 		}
 
 		wp_send_json_success( array( 'message' => __( 'Permisos actualizados.', 'arriendo-facil' ) ) );
+	}
+
+	/**
+	 * Assigns or unassigns an accommodation to an org member.
+	 *
+	 * Required POST: nonce, post_id (accommodation post ID),
+	 *                member_user_id (target WP user ID, or 0 to unassign).
+	 */
+	public static function handle_assign_property(): void {
+		self::verify_request();
+
+		$post_id        = absint( $_POST['post_id'] ?? 0 );
+		$member_user_id = absint( $_POST['member_user_id'] ?? 0 );
+
+		if ( $post_id <= 0 ) {
+			wp_send_json_error( array( 'message' => __( 'Inmueble inválido.', 'arriendo-facil' ) ), 400 );
+		}
+
+		$actor_id = self::actor_id();
+
+		if ( ! Arriendo_Facil_Organization::is_org_admin( $actor_id ) ) {
+			wp_send_json_error( array( 'message' => __( 'No tienes permiso para asignar inmuebles.', 'arriendo-facil' ) ), 403 );
+		}
+
+		$result = Arriendo_Facil_Organization::assign_property( $actor_id, $post_id, $member_user_id );
+
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ), 422 );
+		}
+
+		$member_name = '';
+		if ( $member_user_id > 0 ) {
+			$meta        = get_user_meta( $member_user_id, 'af_contact_name', true );
+			$member_name = $meta ?: ( get_userdata( $member_user_id )->display_name ?? '' );
+		}
+
+		wp_send_json_success(
+			array(
+				'message'          => 0 === $member_user_id
+					? __( 'Inmueble desasignado.', 'arriendo-facil' )
+					: __( 'Inmueble asignado.', 'arriendo-facil' ),
+				'member_user_id'   => $member_user_id,
+				'member_name'      => $member_name,
+			)
+		);
 	}
 }

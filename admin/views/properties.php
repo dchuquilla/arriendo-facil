@@ -11,16 +11,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$posts    = $view['posts'];
-$query    = $view['query'];
-$counts   = $view['counts'];
-$filter   = $view['filter'];
-$search   = $view['search'];
-$order    = $view['order'];
-$paged    = (int) $view['paged'];
-$notice   = $view['notice'];
-$tenants  = $view['tenants'];
-$owner_id = (int) $view['owner_id'];
+$posts        = $view['posts'];
+$query        = $view['query'];
+$counts       = $view['counts'];
+$filter       = $view['filter'];
+$search       = $view['search'];
+$order        = $view['order'];
+$paged        = (int) $view['paged'];
+$notice       = $view['notice'];
+$tenants      = $view['tenants'];
+$owner_id     = (int) $view['owner_id'];
+$is_org_admin = ! empty( $view['is_org_admin'] );
+$org_members  = $view['org_members'] ?? array();
+$assigned_to  = $view['assigned_to'] ?? array();
 
 $new_url  = admin_url( 'admin.php?page=' . Arriendo_Facil_Accommodation_Wizard::PAGE_SLUG );
 $edit_url = static function ( $post_id ) use ( $new_url ) {
@@ -201,6 +204,23 @@ $show_new    = ! $is_filtered && 1 === $paged;
 						<?php if ( $tenant ) : ?>
 							<p class="af-pc__line af-pc__tenant"><?php echo af_lucide( 'user', 14 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG helper. ?><span><?php echo esc_html( $tenant ); ?></span></p>
 						<?php endif; ?>
+						<?php
+						if ( $is_org_admin && ! $is_trashed && ! $is_locked ) :
+							$assigned_uid   = (int) ( $assigned_to[ $pid ] ?? 0 );
+							$assigned_label = '';
+							if ( $assigned_uid > 0 ) {
+								foreach ( $org_members as $_m ) {
+									if ( $_m['user_id'] === $assigned_uid ) {
+										$assigned_label = $_m['name'];
+										break;
+									}
+								}
+							}
+						?>
+							<?php if ( $assigned_label ) : ?>
+								<p class="af-pc__line af-pc__assignee"><?php echo af_lucide( 'user-check', 14 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php echo esc_html( $assigned_label ); ?></span></p>
+							<?php endif; ?>
+						<?php endif; ?>
 					</div>
 
 					<footer class="af-pc__foot">
@@ -221,7 +241,7 @@ $show_new    = ! $is_filtered && 1 === $paged;
 							<button type="button" class="button af-btn af-btn--ghost af-btn--sm af-pc__danger" data-af-prop-action="delete" data-id="<?php echo esc_attr( $pid ); ?>" data-name="<?php echo esc_attr( $title ); ?>"><?php esc_html_e( 'Eliminar', 'arriendo-facil' ); ?></button>
 						<?php endif; ?>
 
-						<?php if ( ! $is_trashed && ( ( $owner_id && $has_catalog && ! $is_locked ) || $can_delete ) ) : ?>
+						<?php if ( ! $is_trashed && ( ( $owner_id && $has_catalog && ! $is_locked ) || $can_delete || ( $is_org_admin && ! empty( $org_members ) && ! $is_locked ) ) ) : ?>
 							<details class="af-pc__more">
 								<summary aria-label="<?php esc_attr_e( 'Más acciones', 'arriendo-facil' ); ?>">&#8943;</summary>
 								<div class="af-pc__menu">
@@ -231,6 +251,24 @@ $show_new    = ! $is_filtered && 1 === $paged;
 											<option value="0"><?php esc_html_e( 'Sin edificio', 'arriendo-facil' ); ?></option>
 											<?php foreach ( $groups as $group ) : ?>
 												<option value="<?php echo esc_attr( (int) $group->id ); ?>" <?php selected( $group_id, (int) $group->id ); ?>><?php echo esc_html( $group->name ); ?></option>
+											<?php endforeach; ?>
+										</select>
+									<?php endif; ?>
+									<?php if ( $is_org_admin && ! empty( $org_members ) ) : ?>
+										<label for="af-org-assign-<?php echo esc_attr( $pid ); ?>"><?php esc_html_e( 'Asignar a miembro', 'arriendo-facil' ); ?></label>
+										<select
+											id="af-org-assign-<?php echo esc_attr( $pid ); ?>"
+											class="af-org-assign-select"
+											data-af-org-assign
+											data-property-id="<?php echo esc_attr( $pid ); ?>"
+											data-nonce="<?php echo esc_attr( wp_create_nonce( 'af_org_nonce' ) ); ?>"
+										>
+											<option value="0"><?php esc_html_e( '— Sin asignar —', 'arriendo-facil' ); ?></option>
+											<?php foreach ( $org_members as $_m ) : ?>
+												<option
+													value="<?php echo esc_attr( $_m['user_id'] ); ?>"
+													<?php selected( $assigned_to[ $pid ] ?? 0, $_m['user_id'] ); ?>
+												><?php echo esc_html( $_m['name'] ); ?></option>
 											<?php endforeach; ?>
 										</select>
 									<?php endif; ?>
@@ -294,3 +332,57 @@ $show_new    = ! $is_filtered && 1 === $paged;
 		</div>
 	</div>
 </div>
+<?php if ( $is_org_admin && ! empty( $org_members ) ) : ?>
+<script>
+(function () {
+	'use strict';
+	document.querySelectorAll('[data-af-org-assign]').forEach(function (sel) {
+		sel.addEventListener('change', function () {
+			var pid    = sel.dataset.propertyId;
+			var uid    = sel.value;
+			var nonce  = sel.dataset.nonce;
+			var prev   = sel.dataset.prev || sel.value;
+			sel.disabled = true;
+
+			var body = new FormData();
+			body.append('action',         'af_org_assign_property');
+			body.append('nonce',          nonce);
+			body.append('post_id',        pid);
+			body.append('member_user_id', uid);
+
+			fetch(ajaxurl, { method: 'POST', body: body })
+				.then(function (r) { return r.json(); })
+				.then(function (res) {
+					sel.disabled = false;
+					if (!res.success) {
+						sel.value = prev;
+						alert(res.data && res.data.message ? res.data.message : '<?php echo esc_js( __( 'No se pudo asignar el inmueble.', 'arriendo-facil' ) ); ?>');
+						return;
+					}
+					sel.dataset.prev = uid;
+					// Update assignee badge in the card body.
+					var card     = sel.closest('[data-property]');
+					var existing = card ? card.querySelector('.af-pc__assignee') : null;
+					var body     = card ? card.querySelector('.af-pc__body') : null;
+					if (res.data.member_name) {
+						var html = '<p class="af-pc__line af-pc__assignee"><?php echo af_lucide( 'user-check', 14 ); // phpcs:ignore ?><span>' + res.data.member_name.replace(/</g,'&lt;') + '</span></p>';
+						if (existing) {
+							existing.outerHTML = html;
+						} else if (body) {
+							body.insertAdjacentHTML('beforeend', html);
+						}
+					} else if (existing) {
+						existing.remove();
+					}
+				})
+				.catch(function () {
+					sel.disabled = false;
+					sel.value = prev;
+				});
+		});
+		// Store initial value so we can revert on error.
+		sel.dataset.prev = sel.value;
+	});
+}());
+</script>
+<?php endif; ?>

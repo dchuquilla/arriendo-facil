@@ -429,6 +429,76 @@ class Arriendo_Facil_Organization {
 		return true;
 	}
 
+	// ── Property assignment ───────────────────────────────────────────────────
+
+	/**
+	 * Assigns an accommodation to an org member (or unassigns it when member_user_id = 0).
+	 *
+	 * Rules:
+	 *  - actor must be the org admin.
+	 *  - accommodation must belong to that org (via _af_organization_id or _af_owner_id).
+	 *  - when assigning, target must be an active member of the same org.
+	 *  - when unassigning (member_user_id = 0), marks the property as sin_asignar.
+	 *
+	 * @param int $actor_id      WP user ID of the org admin making the change.
+	 * @param int $post_id       WP post ID of the accommodation.
+	 * @param int $member_user_id WP user ID of the target member, or 0 to unassign.
+	 * @return true|WP_Error
+	 */
+	public static function assign_property( int $actor_id, int $post_id, int $member_user_id ) {
+		if ( ! self::is_org_admin( $actor_id ) ) {
+			return new WP_Error(
+				'forbidden',
+				__( 'Solo el administrador de la organización puede asignar inmuebles.', 'arriendo-facil' )
+			);
+		}
+
+		$org = self::get_org_for_user( $actor_id );
+		if ( ! $org ) {
+			return new WP_Error( 'no_org', __( 'No se encontró la organización.', 'arriendo-facil' ) );
+		}
+
+		// Verify the property belongs to this org.
+		$org_meta   = (int) get_post_meta( absint( $post_id ), self::META_ACCOMMODATION_ORG, true );
+		$owner_meta = (int) get_post_meta( absint( $post_id ), '_af_owner_id', true );
+		$in_org     = ( $org_meta > 0 && $org_meta === (int) $org->id )
+			|| ( $owner_meta > 0 && $owner_meta === $actor_id );
+
+		if ( ! $in_org ) {
+			return new WP_Error(
+				'not_in_org',
+				__( 'El inmueble no pertenece a tu organización.', 'arriendo-facil' )
+			);
+		}
+
+		if ( 0 === $member_user_id ) {
+			// Unassign: clear current assignee, mark as sin_asignar.
+			delete_post_meta( absint( $post_id ), self::META_ASSIGNED_MEMBER );
+			update_post_meta( absint( $post_id ), self::META_SIN_ASIGNAR, '1' );
+			return true;
+		}
+
+		// Verify target is an active member of this org.
+		if ( ! self::is_org_member( $member_user_id ) ) {
+			return new WP_Error(
+				'not_a_member',
+				__( 'El usuario no es miembro activo de la organización.', 'arriendo-facil' )
+			);
+		}
+
+		$target_org = self::get_org_for_user( $member_user_id );
+		if ( ! $target_org || (int) $target_org->id !== (int) $org->id ) {
+			return new WP_Error(
+				'wrong_org',
+				__( 'El miembro no pertenece a tu organización.', 'arriendo-facil' )
+			);
+		}
+
+		update_post_meta( absint( $post_id ), self::META_ASSIGNED_MEMBER, $member_user_id );
+		delete_post_meta( absint( $post_id ), self::META_SIN_ASIGNAR );
+		return true;
+	}
+
 	// ── Data-scope helpers ────────────────────────────────────────────────────
 
 	/**

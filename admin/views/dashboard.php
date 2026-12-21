@@ -369,18 +369,17 @@ $money = static function ( $amount ) {
 			: __( 'Miembro del equipo', 'arriendo-facil' );
 		?>
 		<div class="af-member-banner">
-			<div class="af-member-banner__left">
-				<span class="af-member-banner__icon" aria-hidden="true">
-					<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" width="18" height="18">
-						<path d="M2 17v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-						<circle cx="10" cy="7" r="4" stroke="currentColor" stroke-width="1.5"/>
-					</svg>
-				</span>
-				<div class="af-member-banner__info">
-					<span class="af-member-banner__label"><?php esc_html_e( 'Organización', 'arriendo-facil' ); ?></span>
-					<strong class="af-member-banner__org"><?php echo $org_display; ?></strong>
-				</div>
-			</div>
+			<span class="af-member-banner__icon" aria-hidden="true">
+				<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" width="16" height="16">
+					<path d="M2 17v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+					<circle cx="10" cy="7" r="4" stroke="currentColor" stroke-width="1.5"/>
+				</svg>
+			</span>
+			<span class="af-member-banner__text">
+				<span class="af-member-banner__label"><?php esc_html_e( 'Organización', 'arriendo-facil' ); ?></span>
+				<strong class="af-member-banner__org"><?php echo $org_display; ?></strong>
+			</span>
+			<span class="af-member-banner__sep" aria-hidden="true"></span>
 			<span class="af-member-banner__badge"><?php echo esc_html( $member_role_label ); ?></span>
 		</div>
 	<?php elseif ( $is_empresarial && ! $org ) : ?>

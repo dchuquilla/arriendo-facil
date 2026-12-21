@@ -255,7 +255,20 @@ class Arriendo_Facil_Accommodation_Wizard {
 			if ( Arriendo_Facil_Accommodation::user_is_owner() ) {
 				$existing_owner = (int) get_post_meta( $post_id, '_af_owner_id', true );
 				if ( $existing_owner && $existing_owner !== get_current_user_id() ) {
-					wp_die( esc_html__( 'Este inmueble pertenece a otro propietario.', 'arriendo-facil' ), 403 );
+					// Org admins may access properties that belong to their own organization.
+					$is_org_admin_bypass = false;
+					if ( class_exists( 'Arriendo_Facil_Organization' )
+						&& class_exists( 'Arriendo_Facil_Org_Dashboard' )
+						&& Arriendo_Facil_Organization::is_org_admin( get_current_user_id() ) ) {
+						$admin_org = Arriendo_Facil_Organization::get_org_for_user( get_current_user_id() );
+						if ( $admin_org ) {
+							$org_prop_ids = Arriendo_Facil_Org_Dashboard::get_org_property_ids( (int) $admin_org->id );
+							$is_org_admin_bypass = in_array( $post_id, $org_prop_ids, true );
+						}
+					}
+					if ( ! $is_org_admin_bypass ) {
+						wp_die( esc_html__( 'Este inmueble pertenece a otro propietario.', 'arriendo-facil' ), 403 );
+					}
 				}
 			}
 			$mode = 'edit';

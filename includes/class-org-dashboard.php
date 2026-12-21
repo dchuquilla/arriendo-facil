@@ -302,6 +302,71 @@ class Arriendo_Facil_Org_Dashboard {
 		return $rows;
 	}
 
+	// ── Per-member property details ───────────────────────────────────────────
+
+	/**
+	 * Returns detailed property data for a single member, including active lease and tenant info.
+	 *
+	 * @param int $user_id WP user ID of the member.
+	 * @return array<int, array{post_id:int,title:string,address:string,status:string,lease:array|null}>
+	 */
+	public static function get_member_property_details( int $user_id ): array {
+		global $wpdb;
+
+		$prop_ids = self::get_member_property_ids( $user_id );
+		if ( empty( $prop_ids ) ) {
+			return array();
+		}
+
+		$details = array();
+		foreach ( $prop_ids as $pid ) {
+			$post = get_post( $pid );
+			if ( ! $post || 'publish' !== $post->post_status ) {
+				continue;
+			}
+
+			$address = (string) get_post_meta( $pid, '_af_address', true );
+			$city    = (string) get_post_meta( $pid, '_af_city', true );
+
+			$lease = $wpdb->get_row( $wpdb->prepare(
+				"SELECT l.id, l.monthly_rent, l.end_date, l.guest_id
+				 FROM {$wpdb->prefix}af_leases l
+				 WHERE l.accommodation_id = %d AND l.status = 'active' AND l.deleted_at IS NULL
+				 ORDER BY l.id DESC LIMIT 1",
+				$pid
+			) );
+
+			$lease_data = null;
+			if ( $lease ) {
+				$guest = $wpdb->get_row( $wpdb->prepare(
+					"SELECT first_name, last_name, email, phone FROM {$wpdb->prefix}af_guests WHERE id = %d",
+					(int) $lease->guest_id
+				) );
+				if ( $guest ) {
+					$lease_data = array(
+						'monthly_rent' => (float) $lease->monthly_rent,
+						'end_date'     => (string) $lease->end_date,
+						'tenant_name'  => trim( $guest->first_name . ' ' . $guest->last_name ),
+						'tenant_email' => (string) $guest->email,
+						'tenant_phone' => (string) ( $guest->phone ?? '' ),
+					);
+				}
+			}
+
+			$details[] = array(
+				'post_id' => $pid,
+				'title'   => $post->post_title ?: ( $address ?: "Inmueble #{$pid}" ),
+				'address' => $address ?: $city,
+				'city'    => $city,
+				'status'  => $lease_data ? 'rented' : 'available',
+				'lease'   => $lease_data,
+			);
+		}
+
+		usort( $details, fn( $a, $b ) => strcmp( $a['title'], $b['title'] ) );
+		return $details;
+	}
+
 	// ── Toast notification guard ──────────────────────────────────────────────
 
 	/**

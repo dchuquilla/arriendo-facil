@@ -81,6 +81,13 @@ class Arriendo_Facil_Tenancy {
 			return array();
 		}
 
+		// Org members see only the properties assigned to them in their organization.
+		$user = get_user_by( 'id', $user_id );
+		if ( $user && in_array( 'af_org_member', (array) $user->roles, true )
+			&& class_exists( 'Arriendo_Facil_Org_Dashboard' ) ) {
+			return array_map( 'absint', Arriendo_Facil_Org_Dashboard::get_member_property_ids( $user_id ) );
+		}
+
 		return array_map( 'absint', Arriendo_Facil_Accommodation::get_owner_accommodation_ids( $user_id ) );
 	}
 

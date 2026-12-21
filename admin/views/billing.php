@@ -13,8 +13,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 $billing_capability = apply_filters( 'af_billing_capability', 'af_view_billing' );
-$billing_is_owner = class_exists( 'Arriendo_Facil_Accommodation' ) && Arriendo_Facil_Accommodation::user_is_owner();
-if ( ! current_user_can( 'manage_options' ) && ( ! current_user_can( (string) $billing_capability ) || ! $billing_is_owner ) ) {
+$billing_is_owner   = class_exists( 'Arriendo_Facil_Accommodation' ) && Arriendo_Facil_Accommodation::user_is_owner();
+$_bv_user           = wp_get_current_user();
+$_bv_is_org_member  = $_bv_user->exists() && in_array( 'af_org_member', (array) $_bv_user->roles, true );
+$_bv_org_billing_ok = $_bv_is_org_member
+	&& class_exists( 'Arriendo_Facil_Org_Permissions' )
+	&& Arriendo_Facil_Org_Permissions::can_access( $_bv_user->ID, Arriendo_Facil_Org_Permissions::MODULE_BILLING );
+
+if ( ! current_user_can( 'manage_options' )
+	&& ! $_bv_org_billing_ok
+	&& ( ! current_user_can( (string) $billing_capability ) || ! $billing_is_owner ) ) {
 	wp_die( esc_html__( 'No tienes permisos suficientes para acceder a esta página.', 'arriendo-facil' ) );
 }
 
@@ -58,8 +66,15 @@ $hub_steps          = array(
 $hub_tabs = array(
 	'pendientes'   => array( __( 'Por facturar', 'arriendo-facil' ), 'clock' ),
 	'comprobantes' => array( __( 'Emitidas', 'arriendo-facil' ), 'receipt' ),
-	'sri'          => array( __( 'Configuración SRI', 'arriendo-facil' ), 'settings' ),
 );
+// Org members must not see or access the SRI configuration tab.
+if ( ! $_bv_is_org_member ) {
+	$hub_tabs['sri'] = array( __( 'Configuración SRI', 'arriendo-facil' ), 'settings' );
+}
+// Sanitize active tab: org members can't navigate to 'sri'.
+if ( $_bv_is_org_member && 'sri' === $active_tab ) {
+	$active_tab = 'pendientes';
+}
 ?>
 <div class="wrap af-shell af-bx">
 

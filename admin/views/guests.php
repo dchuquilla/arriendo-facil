@@ -14,7 +14,13 @@ global $wpdb;
 $is_owner  = Arriendo_Facil_Accommodation::user_is_owner();
 $owner_ids = array();
 
-if ( $is_owner ) {
+// Org members are scoped like owners: only their assigned properties.
+$_gv_user       = wp_get_current_user();
+$_gv_org_member = $_gv_user->exists() && in_array( 'af_org_member', (array) $_gv_user->roles, true );
+if ( $_gv_org_member ) {
+	$is_owner  = true;
+	$owner_ids = array_map( 'absint', Arriendo_Facil_Tenancy::accessible_accommodation_ids() ?: array() );
+} elseif ( $is_owner ) {
 	$owner_ids = Arriendo_Facil_Accommodation::get_owner_accommodation_ids( get_current_user_id() );
 }
 

@@ -72,7 +72,9 @@ class Arriendo_Facil_Property_Admin_Onboarding {
 		add_action( 'admin_init', array( $this, 'enforce_verification_gate' ) );
 
 		add_action( 'wp_ajax_af_admin_update_profile', array( $this, 'ajax_update_profile' ) );
+		add_action( 'wp_ajax_af_org_member_update_profile', array( $this, 'ajax_update_org_member_profile' ) );
 		add_action( 'wp_ajax_af_admin_upload_document', array( $this, 'ajax_upload_document' ) );
+		add_filter( 'pre_get_avatar_data', array( $this, 'filter_custom_avatar' ), 10, 2 );
 		add_action( 'wp_ajax_af_admin_purge_demo', array( $this, 'ajax_purge_demo' ) );
 		add_action( 'wp_ajax_af_review_admin_verification', array( $this, 'ajax_review_verification' ) );
 		add_action( 'wp_ajax_af_admin_review_detail', array( $this, 'ajax_review_detail' ) );
@@ -170,7 +172,8 @@ class Arriendo_Facil_Property_Admin_Onboarding {
 
 		$roles = isset( $user->roles ) && is_array( $user->roles ) ? $user->roles : array();
 
-		return in_array( 'af_property_admin', $roles, true );
+		return in_array( 'af_property_admin', $roles, true )
+			|| in_array( 'af_org_member', $roles, true );
 	}
 
 	/**
@@ -181,6 +184,13 @@ class Arriendo_Facil_Property_Admin_Onboarding {
 	public function render_profile_page() {
 		if ( ! $this->can_manage_own_profile() ) {
 			wp_die( esc_html__( 'Permiso denegado.', 'arriendo-facil' ) );
+		}
+
+		// Org members see a simplified profile (password + photo only).
+		$current_user = wp_get_current_user();
+		if ( in_array( 'af_org_member', (array) $current_user->roles, true ) ) {
+			$this->render_org_member_profile_page();
+			return;
 		}
 
 		$user_id      = get_current_user_id();
@@ -684,6 +694,366 @@ class Arriendo_Facil_Property_Admin_Onboarding {
 		})();
 		</script>
 		<?php
+	}
+
+	/**
+	 * Renders the simplified "Mi perfil" page for org members.
+	 * Limited to: profile photo, display name, and password change.
+	 *
+	 * @return void
+	 */
+	private function render_org_member_profile_page(): void {
+		$user_id      = get_current_user_id();
+		$user         = get_userdata( $user_id );
+		$nonce        = wp_create_nonce( 'af_org_member_profile_nonce' );
+		$avatar_url   = (string) get_user_meta( $user_id, 'af_avatar_url', true );
+		$display_name = $user ? $user->display_name : '';
+		$contact_name = (string) get_user_meta( $user_id, 'af_contact_name', true );
+		$shown_name   = $contact_name ?: $display_name;
+		?>
+		<div class="wrap af-profile-wrap">
+			<h1 class="af-profile-wrap__title screen-reader-text"><?php esc_html_e( 'Mi perfil', 'arriendo-facil' ); ?></h1>
+
+			<div class="af-org-member-profile">
+
+				<!-- Avatar card -->
+				<div class="af-org-member-profile__card">
+					<div class="af-org-mp__section-label"><?php esc_html_e( 'Foto de perfil', 'arriendo-facil' ); ?></div>
+					<div class="af-org-mp__avatar-wrap">
+						<div class="af-org-mp__avatar" id="af-omp-avatar-preview">
+							<?php if ( $avatar_url ) : ?>
+								<img src="<?php echo esc_url( $avatar_url ); ?>" alt="<?php echo esc_attr( $shown_name ); ?>" />
+							<?php else : ?>
+								<span class="af-org-mp__avatar-initials"><?php echo esc_html( $this->initials_from( $shown_name ) ); ?></span>
+							<?php endif; ?>
+						</div>
+						<div class="af-org-mp__avatar-actions">
+							<label class="button af-org-mp__upload-btn" for="af-omp-photo-input">
+								<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" width="14" height="14" aria-hidden="true"><path d="M10 13V7M7 10l3-3 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="3" y="3" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.5"/></svg>
+								<?php esc_html_e( 'Cambiar foto', 'arriendo-facil' ); ?>
+								<input type="file" id="af-omp-photo-input" accept="image/jpeg,image/png,image/webp" class="af-org-mp__file-input" />
+							</label>
+							<?php if ( $avatar_url ) : ?>
+							<button type="button" class="button af-org-mp__remove-btn" id="af-omp-remove-photo">
+								<?php esc_html_e( 'Quitar', 'arriendo-facil' ); ?>
+							</button>
+							<?php endif; ?>
+						</div>
+						<p class="af-org-mp__hint"><?php esc_html_e( 'JPG, PNG o WebP · Máx. 2 MB', 'arriendo-facil' ); ?></p>
+					</div>
+					<p class="af-org-mp__status" id="af-omp-photo-status" role="alert" aria-live="polite"></p>
+				</div>
+
+				<!-- Name card -->
+				<div class="af-org-member-profile__card">
+					<div class="af-org-mp__section-label"><?php esc_html_e( 'Nombre de contacto', 'arriendo-facil' ); ?></div>
+					<form id="af-omp-name-form" novalidate>
+						<div class="af-org-mp__field">
+							<label for="af-omp-name"><?php esc_html_e( 'Nombre completo', 'arriendo-facil' ); ?></label>
+							<input type="text" id="af-omp-name" name="contact_name" value="<?php echo esc_attr( $shown_name ); ?>" maxlength="120" required />
+						</div>
+						<p class="af-org-mp__status" id="af-omp-name-status" role="alert" aria-live="polite"></p>
+						<button type="submit" class="button button-primary"><?php esc_html_e( 'Guardar nombre', 'arriendo-facil' ); ?></button>
+					</form>
+				</div>
+
+				<!-- Password card -->
+				<div class="af-org-member-profile__card">
+					<div class="af-org-mp__section-label"><?php esc_html_e( 'Cambiar contraseña', 'arriendo-facil' ); ?></div>
+					<form id="af-omp-pass-form" novalidate>
+						<div class="af-org-mp__field">
+							<label for="af-omp-pass-current"><?php esc_html_e( 'Contraseña actual', 'arriendo-facil' ); ?></label>
+							<input type="password" id="af-omp-pass-current" name="current_password" autocomplete="current-password" required />
+						</div>
+						<div class="af-org-mp__field">
+							<label for="af-omp-pass-new"><?php esc_html_e( 'Nueva contraseña', 'arriendo-facil' ); ?></label>
+							<input type="password" id="af-omp-pass-new" name="new_password" autocomplete="new-password" minlength="8" required />
+						</div>
+						<div class="af-org-mp__field">
+							<label for="af-omp-pass-confirm"><?php esc_html_e( 'Confirmar nueva contraseña', 'arriendo-facil' ); ?></label>
+							<input type="password" id="af-omp-pass-confirm" name="confirm_password" autocomplete="new-password" minlength="8" required />
+						</div>
+						<p class="af-org-mp__status" id="af-omp-pass-status" role="alert" aria-live="polite"></p>
+						<button type="submit" class="button button-primary"><?php esc_html_e( 'Cambiar contraseña', 'arriendo-facil' ); ?></button>
+					</form>
+				</div>
+
+			</div><!-- /.af-org-member-profile -->
+		</div>
+
+		<style>
+		.af-org-member-profile {
+			max-width: 580px; margin: 24px 0; display: flex; flex-direction: column; gap: 20px;
+		}
+		.af-org-member-profile__card {
+			background: #fff; border: 1px solid #E5E7EB; border-radius: 12px; padding: 24px;
+		}
+		.af-org-mp__section-label {
+			font-size: .6875rem; font-weight: 700; text-transform: uppercase;
+			letter-spacing: .07em; color: #6B7280; margin-bottom: 16px;
+		}
+		.af-org-mp__avatar-wrap { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+		.af-org-mp__avatar {
+			width: 72px; height: 72px; border-radius: 50%; overflow: hidden; flex-shrink: 0;
+			background: linear-gradient(135deg,#818CF8,#4F46E5);
+			display: flex; align-items: center; justify-content: center;
+			font-size: 1.3rem; font-weight: 700; color: #fff; letter-spacing: .02em;
+			box-shadow: 0 4px 14px rgba(79,70,229,.25);
+		}
+		.af-org-mp__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+		.af-org-mp__avatar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+		.af-org-mp__upload-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+		.af-org-mp__file-input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+		.af-org-mp__remove-btn { color: #B03A36 !important; border-color: #FCA5A5 !important; }
+		.af-org-mp__hint { font-size: .75rem; color: #9CA3AF; margin: 6px 0 0; width: 100%; }
+		.af-org-mp__field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+		.af-org-mp__field label { font-weight: 500; font-size: .875rem; }
+		.af-org-mp__field input { width: 100%; max-width: 380px; box-sizing: border-box; }
+		.af-org-mp__status { min-height: 1.4em; font-size: .875rem; margin: 0 0 10px; }
+		.af-org-mp__status.is-ok  { color: #2E7D32; }
+		.af-org-mp__status.is-err { color: #B03A36; }
+		@media (max-width: 600px) {
+			.af-org-mp__avatar-wrap { flex-direction: column; align-items: flex-start; }
+			.af-org-mp__field input { max-width: 100%; }
+		}
+		</style>
+
+		<script>
+		(function() {
+		'use strict';
+		var NONCE   = <?php echo wp_json_encode( $nonce ); ?>;
+		var AJAXURL = <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>;
+
+		function post(action, data) {
+			var body = new URLSearchParams(Object.assign({ action: action, nonce: NONCE }, data));
+			return fetch(AJAXURL, { method: 'POST', credentials: 'same-origin', body: body })
+				.then(function(r) { return r.json(); });
+		}
+		function setStatus(id, msg, ok) {
+			var el = document.getElementById(id);
+			if (!el) { return; }
+			el.textContent = msg;
+			el.className = 'af-org-mp__status ' + (ok ? 'is-ok' : 'is-err');
+		}
+
+		/* ── Photo upload ─────────────────────────────────────────────── */
+		var photoInput   = document.getElementById('af-omp-photo-input');
+		var preview      = document.getElementById('af-omp-avatar-preview');
+		var removeBtn    = document.getElementById('af-omp-remove-photo');
+
+		if (photoInput) {
+			photoInput.addEventListener('change', function() {
+				var file = this.files[0];
+				if (!file) { return; }
+				if (file.size > 2 * 1024 * 1024) {
+					setStatus('af-omp-photo-status', <?php echo wp_json_encode( __( 'La imagen supera el límite de 2 MB.', 'arriendo-facil' ) ); ?>, false);
+					return;
+				}
+				setStatus('af-omp-photo-status', <?php echo wp_json_encode( __( 'Subiendo…', 'arriendo-facil' ) ); ?>, true);
+				var fd = new FormData();
+				fd.append('action', 'af_org_member_update_profile');
+				fd.append('nonce', NONCE);
+				fd.append('sub', 'photo');
+				fd.append('photo', file, file.name);
+				fetch(AJAXURL, { method: 'POST', credentials: 'same-origin', body: fd })
+					.then(function(r) { return r.json(); })
+					.then(function(res) {
+						if (res && res.success) {
+							preview.innerHTML = '<img src="' + res.data.url + '" alt="" />';
+							setStatus('af-omp-photo-status', res.data.message, true);
+							if (removeBtn) { removeBtn.hidden = false; }
+						} else {
+							setStatus('af-omp-photo-status', (res && res.data && res.data.message) || <?php echo wp_json_encode( __( 'Error al subir.', 'arriendo-facil' ) ); ?>, false);
+						}
+					})
+					.catch(function() { setStatus('af-omp-photo-status', <?php echo wp_json_encode( __( 'Error de red.', 'arriendo-facil' ) ); ?>, false); });
+			});
+		}
+
+		if (removeBtn) {
+			removeBtn.addEventListener('click', function() {
+				post('af_org_member_update_profile', { sub: 'remove_photo' })
+					.then(function(res) {
+						if (res && res.success) {
+							preview.innerHTML = '<span class="af-org-mp__avatar-initials"><?php echo esc_js( $this->initials_from( $shown_name ) ); ?></span>';
+							removeBtn.hidden = true;
+							setStatus('af-omp-photo-status', res.data.message, true);
+						}
+					});
+			});
+		}
+
+		/* ── Name form ────────────────────────────────────────────────── */
+		var nameForm = document.getElementById('af-omp-name-form');
+		if (nameForm) {
+			nameForm.addEventListener('submit', function(e) {
+				e.preventDefault();
+				var btn = nameForm.querySelector('button[type=submit]');
+				btn.disabled = true;
+				setStatus('af-omp-name-status', '', true);
+				post('af_org_member_update_profile', { sub: 'name', contact_name: nameForm.elements['contact_name'].value.trim() })
+					.then(function(res) {
+						btn.disabled = false;
+						setStatus('af-omp-name-status', (res && res.data && res.data.message) || '', !!(res && res.success));
+					})
+					.catch(function() { btn.disabled = false; setStatus('af-omp-name-status', <?php echo wp_json_encode( __( 'Error de red.', 'arriendo-facil' ) ); ?>, false); });
+			});
+		}
+
+		/* ── Password form ────────────────────────────────────────────── */
+		var passForm = document.getElementById('af-omp-pass-form');
+		if (passForm) {
+			passForm.addEventListener('submit', function(e) {
+				e.preventDefault();
+				var np = passForm.elements['new_password'].value;
+				var cp = passForm.elements['confirm_password'].value;
+				if (np !== cp) {
+					setStatus('af-omp-pass-status', <?php echo wp_json_encode( __( 'Las contraseñas no coinciden.', 'arriendo-facil' ) ); ?>, false);
+					return;
+				}
+				if (np.length < 8) {
+					setStatus('af-omp-pass-status', <?php echo wp_json_encode( __( 'La contraseña debe tener al menos 8 caracteres.', 'arriendo-facil' ) ); ?>, false);
+					return;
+				}
+				var btn = passForm.querySelector('button[type=submit]');
+				btn.disabled = true;
+				setStatus('af-omp-pass-status', '', true);
+				post('af_org_member_update_profile', {
+					sub: 'password',
+					current_password: passForm.elements['current_password'].value,
+					new_password: np,
+				}).then(function(res) {
+					btn.disabled = false;
+					setStatus('af-omp-pass-status', (res && res.data && res.data.message) || '', !!(res && res.success));
+					if (res && res.success) { passForm.reset(); }
+				}).catch(function() { btn.disabled = false; setStatus('af-omp-pass-status', <?php echo wp_json_encode( __( 'Error de red.', 'arriendo-facil' ) ); ?>, false); });
+			});
+		}
+
+		}());
+		</script>
+		<?php
+	}
+
+	/** Two-letter initials from a full name. */
+	private function initials_from( string $name ): string {
+		$words = preg_split( '/\s+/', trim( $name ), 2 );
+		$init  = '';
+		foreach ( $words as $w ) {
+			if ( $w ) { $init .= mb_strtoupper( mb_substr( $w, 0, 1 ) ); }
+		}
+		return $init ?: '?';
+	}
+
+	/**
+	 * Filter `get_avatar_data` to serve custom-uploaded avatars for org members
+	 * (and property admins) who have `af_avatar_url` user meta.
+	 *
+	 * @param array           $args     Avatar data args (passed by reference-ish).
+	 * @param int|string|null $id_or_email User ID, email, or WP_User.
+	 * @return array
+	 */
+	public function filter_custom_avatar( array $args, $id_or_email ): array {
+		$user_id = 0;
+		if ( is_numeric( $id_or_email ) ) {
+			$user_id = (int) $id_or_email;
+		} elseif ( $id_or_email instanceof WP_User ) {
+			$user_id = $id_or_email->ID;
+		} elseif ( $id_or_email instanceof WP_Post ) {
+			$user_id = (int) $id_or_email->post_author;
+		} elseif ( is_string( $id_or_email ) && strpos( $id_or_email, '@' ) !== false ) {
+			$u = get_user_by( 'email', $id_or_email );
+			$user_id = $u ? $u->ID : 0;
+		}
+
+		if ( ! $user_id ) { return $args; }
+		$url = (string) get_user_meta( $user_id, 'af_avatar_url', true );
+		if ( ! $url ) { return $args; }
+
+		$args['url']   = $url;
+		$args['found_avatar'] = true;
+		return $args;
+	}
+
+	/**
+	 * AJAX: handles profile updates for org members (name, password, photo).
+	 *
+	 * @return void
+	 */
+	public function ajax_update_org_member_profile(): void {
+		check_ajax_referer( 'af_org_member_profile_nonce', 'nonce' );
+
+		$user    = wp_get_current_user();
+		if ( ! $user->exists() || ! in_array( 'af_org_member', (array) $user->roles, true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permiso denegado.', 'arriendo-facil' ) ), 403 );
+		}
+
+		$sub = isset( $_POST['sub'] ) ? sanitize_key( $_POST['sub'] ) : '';
+
+		if ( 'name' === $sub ) {
+			$name = isset( $_POST['contact_name'] ) ? sanitize_text_field( wp_unslash( $_POST['contact_name'] ) ) : '';
+			if ( '' === $name ) {
+				wp_send_json_error( array( 'message' => __( 'El nombre no puede estar vacío.', 'arriendo-facil' ) ) );
+			}
+			update_user_meta( $user->ID, 'af_contact_name', $name );
+			wp_update_user( array( 'ID' => $user->ID, 'display_name' => $name ) );
+			wp_send_json_success( array( 'message' => __( 'Nombre actualizado.', 'arriendo-facil' ) ) );
+		}
+
+		if ( 'password' === $sub ) {
+			$current = isset( $_POST['current_password'] ) ? wp_unslash( $_POST['current_password'] ) : '';
+			$new     = isset( $_POST['new_password'] )     ? wp_unslash( $_POST['new_password'] )     : '';
+
+			if ( ! wp_check_password( $current, $user->user_pass, $user->ID ) ) {
+				wp_send_json_error( array( 'message' => __( 'La contraseña actual no es correcta.', 'arriendo-facil' ) ) );
+			}
+			if ( strlen( $new ) < 8 ) {
+				wp_send_json_error( array( 'message' => __( 'La nueva contraseña debe tener al menos 8 caracteres.', 'arriendo-facil' ) ) );
+			}
+			wp_set_password( $new, $user->ID );
+			wp_send_json_success( array( 'message' => __( 'Contraseña cambiada correctamente. Vuelve a iniciar sesión.', 'arriendo-facil' ) ) );
+		}
+
+		if ( 'photo' === $sub ) {
+			if ( empty( $_FILES['photo'] ) || UPLOAD_ERR_OK !== $_FILES['photo']['error'] ) {
+				wp_send_json_error( array( 'message' => __( 'No se recibió el archivo.', 'arriendo-facil' ) ) );
+			}
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			require_once ABSPATH . 'wp-admin/includes/media.php';
+
+			$allowed = array( 'image/jpeg', 'image/png', 'image/webp' );
+			$mime    = isset( $_FILES['photo']['type'] ) ? sanitize_text_field( wp_unslash( $_FILES['photo']['type'] ) ) : '';
+			if ( ! in_array( $mime, $allowed, true ) ) {
+				wp_send_json_error( array( 'message' => __( 'Formato no permitido. Usa JPG, PNG o WebP.', 'arriendo-facil' ) ) );
+			}
+
+			$_POST['action'] = 'af_org_member_update_profile';
+			$attach_id = media_handle_upload( 'photo', 0 );
+			if ( is_wp_error( $attach_id ) ) {
+				wp_send_json_error( array( 'message' => $attach_id->get_error_message() ) );
+			}
+
+			$url = wp_get_attachment_url( $attach_id );
+			update_user_meta( $user->ID, 'af_avatar_url', $url );
+			update_user_meta( $user->ID, 'af_avatar_attachment_id', $attach_id );
+			wp_send_json_success( array(
+				'url'     => $url,
+				'message' => __( 'Foto actualizada.', 'arriendo-facil' ),
+			) );
+		}
+
+		if ( 'remove_photo' === $sub ) {
+			$old_attach = (int) get_user_meta( $user->ID, 'af_avatar_attachment_id', true );
+			if ( $old_attach ) {
+				wp_delete_attachment( $old_attach, true );
+			}
+			delete_user_meta( $user->ID, 'af_avatar_url' );
+			delete_user_meta( $user->ID, 'af_avatar_attachment_id' );
+			wp_send_json_success( array( 'message' => __( 'Foto eliminada.', 'arriendo-facil' ) ) );
+		}
+
+		wp_send_json_error( array( 'message' => __( 'Acción no reconocida.', 'arriendo-facil' ) ) );
 	}
 
 	/**

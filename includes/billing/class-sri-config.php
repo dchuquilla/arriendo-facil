@@ -87,6 +87,16 @@ class Arriendo_Facil_SRI_Config {
 			return $current;
 		}
 
+		// Org members use their org admin's SRI config (the admin controls billing config).
+		$user = get_user_by( 'id', $current );
+		if ( $user && in_array( 'af_org_member', (array) $user->roles, true )
+			&& class_exists( 'Arriendo_Facil_Organization' ) ) {
+			$org = Arriendo_Facil_Organization::get_org_for_user( $current );
+			if ( $org && ! empty( $org->owner_user_id ) ) {
+				return (int) $org->owner_user_id;
+			}
+		}
+
 		return 0;
 	}
 

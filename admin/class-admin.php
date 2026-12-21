@@ -26,6 +26,7 @@ class Arriendo_Facil_Admin {
 		add_action( 'admin_menu', array( $this, 'rename_wp_dashboard_menu_for_portal_users' ), 1000 );
 		add_action( 'admin_menu', array( $this, 'remove_menus_for_owner' ), 999 );
 		add_action( 'admin_menu', array( $this, 'remove_menus_for_tenant' ), 999 );
+		add_action( 'admin_menu', array( $this, 'restrict_menus_for_org_member' ), 998 );
 		add_filter( 'login_redirect', array( $this, 'redirect_owner_after_login' ), 10, 3 );
 		add_action( 'admin_init', array( $this, 'redirect_owner_from_wp_dashboard' ) );
 		add_action( 'admin_init', array( $this, 'suppress_owner_update_nag' ) );
@@ -319,6 +320,37 @@ class Arriendo_Facil_Admin {
 		remove_menu_page( 'options-general.php' );
 		remove_menu_page( 'edit.php?post_type=accommodation' );
 		remove_menu_page( 'arriendo-facil' );
+	}
+
+	/**
+	 * Hides menu items for org members when the org admin revoked the matching permission.
+	 * Covers the three gated modules: billing, maintenance and payments.
+	 *
+	 * @return void
+	 */
+	public function restrict_menus_for_org_member(): void {
+		$user = wp_get_current_user();
+		if ( ! $user->exists() || ! in_array( 'af_org_member', (array) $user->roles, true ) ) {
+			return;
+		}
+
+		if ( ! class_exists( 'Arriendo_Facil_Org_Permissions' ) ) {
+			return;
+		}
+
+		if ( ! Arriendo_Facil_Org_Permissions::can_access( $user->ID, Arriendo_Facil_Org_Permissions::MODULE_BILLING ) ) {
+			remove_submenu_page( 'arriendo-facil', 'af-billing' );
+			remove_submenu_page( 'arriendo-facil', 'af-billing-settings' );
+		}
+
+		if ( ! Arriendo_Facil_Org_Permissions::can_access( $user->ID, Arriendo_Facil_Org_Permissions::MODULE_MAINTENANCE ) ) {
+			remove_submenu_page( 'arriendo-facil', 'af-maintenance' );
+		}
+
+		if ( ! Arriendo_Facil_Org_Permissions::can_access( $user->ID, Arriendo_Facil_Org_Permissions::MODULE_PAYMENTS ) ) {
+			remove_submenu_page( 'arriendo-facil', 'af-buildings' );
+			remove_submenu_page( 'arriendo-facil', 'af-meter-readings' );
+		}
 	}
 
 	/**

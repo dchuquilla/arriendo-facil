@@ -15,8 +15,13 @@ $lease_service = class_exists( 'Arriendo_Facil_Lease' ) ? new Arriendo_Facil_Lea
 
 $is_owner = Arriendo_Facil_Accommodation::user_is_owner();
 
-if ( $is_owner ) {
-	$owner_ids = Arriendo_Facil_Accommodation::get_owner_accommodation_ids( get_current_user_id() );
+// Org members are scoped like owners: only their assigned properties.
+$current_user_obj = wp_get_current_user();
+$is_org_member    = in_array( 'af_org_member', (array) $current_user_obj->roles, true );
+
+if ( $is_owner || $is_org_member ) {
+	// Use the unified accessible IDs (handles both owners and org members).
+	$owner_ids = Arriendo_Facil_Tenancy::accessible_accommodation_ids();
 	if ( ! empty( $owner_ids ) ) {
 		$ids_sql = implode( ',', array_map( 'intval', $owner_ids ) );
 		$leases = $wpdb->get_results(

@@ -36,6 +36,9 @@ class Arriendo_Facil_Accommodation {
 		add_action( 'wp_ajax_af_stream_property_document', array( $this, 'ajax_stream_property_document' ) );
 		add_action( 'wp_ajax_af_secure_property_document', array( $this, 'ajax_secure_property_document' ) );
 
+		// Org admins can edit/view any accommodation that belongs to their organization.
+		add_filter( 'map_meta_cap', array( $this, 'grant_org_admin_accommodation_caps' ), 10, 4 );
+
 		add_action( 'clean_post_cache', array( __CLASS__, 'flush_ownership_cache_for_post' ) );
 		foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) as $meta_hook ) {
 			add_action( $meta_hook, array( __CLASS__, 'flush_ownership_cache_for_meta' ), 10, 3 );
@@ -1310,6 +1313,38 @@ class Arriendo_Facil_Accommodation {
 	 * @param int $user_id User ID. Defaults to current user.
 	 * @return bool
 	 */
+	/**
+	 * Grants org admins edit/read access to accommodations in their organization.
+	 *
+	 * @param string[] $caps    Primitive caps required.
+	 * @param string   $cap     Meta cap being checked.
+	 * @param int      $user_id User being checked.
+	 * @param array    $args    Additional args (post ID in [0]).
+	 * @return string[]
+	 */
+	public function grant_org_admin_accommodation_caps( array $caps, string $cap, int $user_id, array $args ): array {
+		if ( ! in_array( $cap, array( 'edit_post', 'read_post' ), true ) || empty( $args[0] ) ) {
+			return $caps;
+		}
+		$post_id = (int) $args[0];
+		if ( 'accommodation' !== get_post_type( $post_id ) ) {
+			return $caps;
+		}
+		if ( ! class_exists( 'Arriendo_Facil_Organization' ) || ! Arriendo_Facil_Organization::is_org_admin( $user_id ) ) {
+			return $caps;
+		}
+		$org = Arriendo_Facil_Organization::get_org_for_user( $user_id );
+		if ( ! $org || ! class_exists( 'Arriendo_Facil_Org_Dashboard' ) ) {
+			return $caps;
+		}
+		$org_props = Arriendo_Facil_Org_Dashboard::get_org_property_ids( (int) $org->id );
+		if ( in_array( $post_id, $org_props, true ) ) {
+			// Replace restrictive primitive caps with one the org admin already has.
+			return array( Arriendo_Facil_Tenancy::CAP );
+		}
+		return $caps;
+	}
+
 	public static function user_is_owner( $user_id = 0 ) {
 		if ( ! $user_id ) {
 			$user_id = get_current_user_id();

@@ -261,7 +261,10 @@ class Arriendo_Facil_Accommodation_Wizard {
 			$mode = 'edit';
 		}
 
-		$is_owner_user = Arriendo_Facil_Accommodation::user_is_owner( get_current_user_id() );
+		// Org members self-own their properties (linked to their account, then to the org).
+		// They must NOT see the full property-admin list — that is a data leak.
+		$is_owner_user = Arriendo_Facil_Accommodation::user_is_owner( get_current_user_id() )
+			|| in_array( 'af_org_member', (array) wp_get_current_user()->roles, true );
 		$saved_flag    = isset( $_GET['saved'] ) ? sanitize_key( wp_unslash( $_GET['saved'] ) ) : '';
 		$error_message = isset( $_GET['error'] ) ? sanitize_text_field( wp_unslash( $_GET['error'] ) ) : '';
 

@@ -655,6 +655,24 @@
 .af-bx-setup__steps li.is-done { color: var(--af-success-700); font-weight: 600; }
 .af-bx-setup__steps li.is-todo .af-bx-setup__ico { color: var(--af-accent-600); }
 
+.af-bx-setup--org-ready {
+	background: var(--af-success-50, #f0fdf4);
+	border: 1px solid var(--af-success-200, #bbf7d0);
+	flex-wrap: nowrap;
+	align-items: flex-start;
+}
+.af-bx-setup--org-ready .af-bx-setup__ico { color: var(--af-success-600, #16a34a); flex-shrink: 0; margin-top: 2px; }
+.af-bx-setup--org-ready .af-bx-setup__lead strong { color: var(--af-success-800, #166534); }
+
+.af-bx-setup--org-pending {
+	background: var(--af-warn-50, #fffbeb);
+	border: 1px solid var(--af-warn-200, #fde68a);
+	flex-wrap: nowrap;
+	align-items: flex-start;
+}
+.af-bx-setup--org-pending .af-bx-setup__ico { color: var(--af-warn-600, #d97706); flex-shrink: 0; margin-top: 2px; }
+.af-bx-setup--org-pending .af-bx-setup__lead strong { color: var(--af-warn-800, #92400e); }
+
 /* Navegación */
 .af-bx-radio { position: absolute; opacity: 0; pointer-events: none; }
 .af-bx-nav {

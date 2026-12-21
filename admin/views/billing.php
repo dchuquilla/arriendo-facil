@@ -32,7 +32,16 @@ if ( ! in_array( $active_tab, array( 'pendientes', 'comprobantes', 'sri' ), true
 	$active_tab = 'pendientes';
 }
 
-$hub_cfg       = Arriendo_Facil_SRI_Config::get();
+// For org members, resolve config from the org admin's scope.
+$_bv_config_scope = get_current_user_id();
+if ( $_bv_is_org_member && class_exists( 'Arriendo_Facil_Organization' ) ) {
+	$_bv_org = Arriendo_Facil_Organization::get_org_for_user( $_bv_user->ID );
+	if ( $_bv_org && ! empty( $_bv_org->owner_user_id ) ) {
+		$_bv_config_scope = (int) $_bv_org->owner_user_id;
+	}
+}
+
+$hub_cfg       = Arriendo_Facil_SRI_Config::get( $_bv_config_scope );
 $hub_sri_ready = ! empty( $hub_cfg['ruc'] ) && ! empty( $hub_cfg['cert_filename'] );
 
 // Cobros pagados sin factura: alimenta el contador de la pestaña principal.
@@ -99,7 +108,25 @@ if ( $_bv_is_org_member && 'sri' === $active_tab ) {
 		</div>
 	</header>
 
-	<?php if ( ! $hub_all_ready ) : ?>
+	<?php if ( $_bv_is_org_member ) : ?>
+		<?php if ( $hub_all_ready ) : ?>
+			<section class="af-bx-setup af-bx-setup--org-ready" aria-label="<?php esc_attr_e( 'Estado de configuración de la organización', 'arriendo-facil' ); ?>">
+				<span class="af-bx-setup__ico" aria-hidden="true"><?php echo af_lucide( 'circle-check', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG helper. ?></span>
+				<div class="af-bx-setup__lead">
+					<strong><?php esc_html_e( 'Configuración lista', 'arriendo-facil' ); ?></strong>
+					<span><?php esc_html_e( 'Se usarán las credenciales del gestor administrador para la emisión de facturas.', 'arriendo-facil' ); ?></span>
+				</div>
+			</section>
+		<?php else : ?>
+			<section class="af-bx-setup af-bx-setup--org-pending" aria-label="<?php esc_attr_e( 'Configuración pendiente', 'arriendo-facil' ); ?>">
+				<span class="af-bx-setup__ico" aria-hidden="true"><?php echo af_lucide( 'alert-circle', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG helper. ?></span>
+				<div class="af-bx-setup__lead">
+					<strong><?php esc_html_e( 'Configuración incompleta', 'arriendo-facil' ); ?></strong>
+					<span><?php esc_html_e( 'Comunícate con tu gestor administrador para que configure las credenciales SRI y puedas emitir facturas.', 'arriendo-facil' ); ?></span>
+				</div>
+			</section>
+		<?php endif; ?>
+	<?php elseif ( ! $hub_all_ready ) : ?>
 		<section class="af-bx-setup" aria-label="<?php esc_attr_e( 'Preparación para facturar', 'arriendo-facil' ); ?>">
 			<div class="af-bx-setup__lead">
 				<strong><?php esc_html_e( 'Termina tu configuración para emitir', 'arriendo-facil' ); ?></strong>

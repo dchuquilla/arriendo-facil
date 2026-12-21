@@ -1001,3 +1001,101 @@
 		color: var(--q-ink);
 	}
 }
+
+/* ── Org member identity banner ─────────────────────────────────────────── */
+.af-member-banner {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 8px 6px 10px;
+	background: var(--af-surface, #fff);
+	border: 1px solid var(--af-border, #E5E7EB);
+	border-radius: 999px;
+	margin-bottom: 20px;
+	max-width: 100%;
+	box-shadow: 0 1px 2px rgba(0,0,0,.04);
+}
+.af-member-banner__icon {
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	color: var(--af-brand, #4F46E5);
+	opacity: .8;
+}
+.af-member-banner__info {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	background: var(--af-surface-alt, #F3F4F6);
+	padding: 3px 10px;
+	border-radius: 999px;
+	overflow: hidden;
+}
+.af-member-banner__label {
+	font-size: .75rem;
+	color: var(--af-text-muted, #6B7280);
+	flex-shrink: 0;
+}
+.af-member-banner__org {
+	font-size: .8125rem;
+	font-weight: 700;
+	color: var(--af-text, #111827);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.af-member-banner__badge {
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	padding: 3px 11px;
+	background: rgba(79, 70, 229, 0.1);
+	color: var(--af-brand, #4F46E5);
+	border-radius: 999px;
+	font-size: .75rem;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+/* ── Org admin segmented tabs ───────────────────────────────────────────── */
+.af-org-tabs {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	margin-bottom: 24px;
+	background: var(--af-surface-alt, #F3F4F6);
+	border-radius: 10px;
+	padding: 4px;
+}
+.af-org-tabs__item {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding: 8px 18px;
+	font-size: .875rem;
+	font-weight: 500;
+	color: var(--af-text-muted, #6B7280);
+	text-decoration: none;
+	border-radius: 7px;
+	transition: color .15s, background .15s, box-shadow .15s;
+	white-space: nowrap;
+}
+.af-org-tabs__item:hover {
+	color: var(--af-text, #111827);
+	background: rgba(255,255,255,.6);
+}
+.af-org-tabs__item.is-active {
+	color: var(--af-brand, #4F46E5);
+	font-weight: 600;
+	background: var(--af-surface, #fff);
+	box-shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06);
+}
+.af-org-tabs__item svg {
+	flex-shrink: 0;
+	opacity: .65;
+	transition: opacity .15s;
+}
+.af-org-tabs__item.is-active svg {
+	opacity: 1;
+	color: var(--af-brand, #4F46E5);
+}

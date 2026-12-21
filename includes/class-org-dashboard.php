@@ -367,6 +367,137 @@ class Arriendo_Facil_Org_Dashboard {
 		return $details;
 	}
 
+	/**
+	 * Returns all data needed for the org-admin property detail modal.
+	 *
+	 * Includes property meta, active lease, tenant info, recent charges and
+	 * electronic invoices (if any). Safe to call for any post_id — returns
+	 * empty array when the post does not exist.
+	 *
+	 * @param int $post_id Accommodation post ID.
+	 * @return array{property:array,lease:array|null,tenant:array|null,charges:array,invoices:array}
+	 */
+	public static function get_property_full_detail( int $post_id ): array {
+		global $wpdb;
+
+		$post = get_post( $post_id );
+		if ( ! $post ) {
+			return array();
+		}
+
+		$address       = (string) get_post_meta( $post_id, '_af_address', true );
+		$city          = (string) get_post_meta( $post_id, '_af_city', true );
+		$property_type = (string) get_post_meta( $post_id, '_af_property_type', true );
+		$bedrooms      = (int) get_post_meta( $post_id, '_af_bedrooms', true );
+		$bathrooms     = (int) get_post_meta( $post_id, '_af_bathrooms', true );
+		$sq_meters     = (string) get_post_meta( $post_id, '_af_square_meters', true );
+		$monthly_rent  = (string) get_post_meta( $post_id, '_af_monthly_rent', true );
+		$thumb_url     = (string) ( get_the_post_thumbnail_url( $post_id, 'medium' ) ?: '' );
+
+		$property = array(
+			'post_id'       => $post_id,
+			'title'         => $post->post_title ?: ( $address ?: "Inmueble #{$post_id}" ),
+			'address'       => $address,
+			'city'          => $city,
+			'property_type' => $property_type,
+			'bedrooms'      => $bedrooms,
+			'bathrooms'     => $bathrooms,
+			'square_meters' => $sq_meters,
+			'monthly_rent'  => $monthly_rent,
+			'thumbnail_url' => $thumb_url,
+		);
+
+		// Active lease.
+		$lease = $wpdb->get_row( $wpdb->prepare(
+			"SELECT id, monthly_rent, start_date, end_date, guest_id, payment_due_day, status
+			 FROM {$wpdb->prefix}af_leases
+			 WHERE accommodation_id = %d AND status = 'active' AND deleted_at IS NULL
+			 ORDER BY id DESC LIMIT 1",
+			$post_id
+		) );
+
+		$lease_data   = null;
+		$tenant_data  = null;
+		$charges_data = array();
+		$invoices_data = array();
+
+		if ( $lease ) {
+			$lease_data = array(
+				'id'              => (int) $lease->id,
+				'monthly_rent'    => (float) $lease->monthly_rent,
+				'start_date'      => (string) $lease->start_date,
+				'end_date'        => (string) $lease->end_date,
+				'payment_due_day' => (int) $lease->payment_due_day,
+				'status'          => (string) $lease->status,
+			);
+
+			// Tenant.
+			$guest = $wpdb->get_row( $wpdb->prepare(
+				"SELECT first_name, last_name, email, phone FROM {$wpdb->prefix}af_guests WHERE id = %d",
+				(int) $lease->guest_id
+			) );
+			if ( $guest ) {
+				$tenant_data = array(
+					'name'  => trim( $guest->first_name . ' ' . $guest->last_name ),
+					'email' => (string) $guest->email,
+					'phone' => (string) ( $guest->phone ?? '' ),
+				);
+			}
+
+			// Charges (most recent 60, covering about 5 years of monthly).
+			$raw_charges = (array) $wpdb->get_results( $wpdb->prepare(
+				"SELECT charge_type, description, amount, amount_paid, due_date, status, period
+				 FROM {$wpdb->prefix}af_charges
+				 WHERE lease_id = %d AND status != 'void'
+				 ORDER BY period DESC, charge_type ASC LIMIT 60",
+				(int) $lease->id
+			) );
+			foreach ( $raw_charges as $c ) {
+				$charges_data[] = array(
+					'period'      => (string) $c->period,
+					'charge_type' => (string) $c->charge_type,
+					'description' => (string) $c->description,
+					'amount'      => (float) $c->amount,
+					'amount_paid' => (float) $c->amount_paid,
+					'balance'     => (float) $c->amount - (float) $c->amount_paid,
+					'due_date'    => (string) $c->due_date,
+					'status'      => (string) $c->status,
+				);
+			}
+
+			// Electronic invoices (if the table exists).
+			$invoices_table = $wpdb->prefix . 'af_electronic_invoices';
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			if ( $wpdb->get_var( "SHOW TABLES LIKE '{$invoices_table}'" ) ) {
+				$raw_inv = (array) $wpdb->get_results( $wpdb->prepare(
+					"SELECT ei.id, ei.folio, ei.issue_date, ei.total, ei.status
+					 FROM {$invoices_table} ei
+					 INNER JOIN {$wpdb->prefix}af_charges c ON c.invoice_id = ei.id
+					 WHERE c.lease_id = %d
+					 GROUP BY ei.id ORDER BY ei.issue_date DESC LIMIT 20", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					(int) $lease->id
+				) );
+				foreach ( $raw_inv as $inv ) {
+					$invoices_data[] = array(
+						'id'         => (int) $inv->id,
+						'folio'      => (string) ( $inv->folio ?? '' ),
+						'issue_date' => (string) $inv->issue_date,
+						'total'      => (float) $inv->total,
+						'status'     => (string) $inv->status,
+					);
+				}
+			}
+		}
+
+		return array(
+			'property' => $property,
+			'lease'    => $lease_data,
+			'tenant'   => $tenant_data,
+			'charges'  => $charges_data,
+			'invoices' => $invoices_data,
+		);
+	}
+
 	// ── Toast notification guard ──────────────────────────────────────────────
 
 	/**

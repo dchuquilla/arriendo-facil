@@ -51,6 +51,10 @@ class Arriendo_Facil_Org_Ajax {
 		// Fase 4 — Permissions modal.
 		add_action( 'wp_ajax_af_get_member_perms', array( __CLASS__, 'handle_get_member_perms' ) );
 		add_action( 'wp_ajax_af_set_member_perms', array( __CLASS__, 'handle_set_member_perms' ) );
+
+		// Fase 5 — Org-admin dashboard: member detail + property detail modal.
+		add_action( 'wp_ajax_af_org_member_detail',   array( __CLASS__, 'handle_member_detail' ) );
+		add_action( 'wp_ajax_af_org_property_detail', array( __CLASS__, 'handle_property_detail' ) );
 	}
 
 	// ── Shared guards ─────────────────────────────────────────────────────────
@@ -432,6 +436,99 @@ class Arriendo_Facil_Org_Ajax {
 			: array();
 
 		wp_send_json_success( array( 'perms' => $perms ) );
+	}
+
+	// ── Org-admin dashboard endpoints ────────────────────────────────────────
+
+	/**
+	 * Returns full member detail + their property list for the Mi Equipo member-detail view.
+	 *
+	 * POST: user_id (int)
+	 */
+	public static function handle_member_detail(): void {
+		self::verify_request();
+		$target_id = absint( $_POST['user_id'] ?? 0 );
+		if ( $target_id <= 0 ) {
+			wp_send_json_error( array( 'message' => __( 'Usuario inválido.', 'arriendo-facil' ) ), 400 );
+		}
+
+		$org = self::require_org_admin_scope( $target_id );
+
+		$user = get_userdata( $target_id );
+		if ( ! $user ) {
+			wp_send_json_error( array( 'message' => __( 'Usuario no encontrado.', 'arriendo-facil' ) ), 404 );
+		}
+
+		// Name resolution: af_property_admin → af_contact_name, others → first_name + last_name.
+		$roles = (array) $user->roles;
+		if ( in_array( 'af_property_admin', $roles, true ) ) {
+			$contact = (string) get_user_meta( $target_id, 'af_contact_name', true );
+			$name    = $contact ?: ( $user->display_name ?: $user->user_login );
+		} else {
+			$fn   = (string) get_user_meta( $target_id, 'first_name', true );
+			$ln   = (string) get_user_meta( $target_id, 'last_name', true );
+			$name = $fn ? trim( $fn . ' ' . $ln ) : ( $user->display_name ?: $user->user_login );
+		}
+
+		// Member role within org.
+		$members    = Arriendo_Facil_Organization::get_members( (int) $org->id );
+		$role_label = __( 'Miembro', 'arriendo-facil' );
+		$role_slug  = 'member';
+		foreach ( $members as $m ) {
+			if ( (int) $m->user_id === $target_id ) {
+				$role_slug  = $m->role;
+				$role_label = 'admin' === $m->role
+					? __( 'Co-administrador', 'arriendo-facil' )
+					: __( 'Miembro', 'arriendo-facil' );
+				break;
+			}
+		}
+
+		$props   = Arriendo_Facil_Org_Dashboard::get_member_property_details( $target_id );
+		$mstats  = Arriendo_Facil_Org_Dashboard::get_member_summary( $target_id, (int) $org->id );
+
+		wp_send_json_success( array(
+			'member' => array(
+				'user_id'    => $target_id,
+				'name'       => $name,
+				'email'      => $user->user_email,
+				'role'       => $role_slug,
+				'role_label' => $role_label,
+				'prop_count' => $mstats['property_count'],
+				'tenant_count' => $mstats['tenant_count'],
+			),
+			'properties' => $props,
+		) );
+	}
+
+	/**
+	 * Returns full property detail (info, lease, tenant, charges, invoices) for the property modal.
+	 *
+	 * POST: post_id (int)
+	 */
+	public static function handle_property_detail(): void {
+		self::verify_request();
+		$post_id = absint( $_POST['post_id'] ?? 0 );
+		if ( $post_id <= 0 ) {
+			wp_send_json_error( array( 'message' => __( 'Inmueble inválido.', 'arriendo-facil' ) ), 400 );
+		}
+
+		$actor_id = self::actor_id();
+		if ( ! Arriendo_Facil_Organization::is_org_admin( $actor_id ) ) {
+			wp_send_json_error( array( 'message' => __( 'Acceso denegado.', 'arriendo-facil' ) ), 403 );
+		}
+		$org = Arriendo_Facil_Organization::get_org_for_user( $actor_id );
+		if ( ! $org ) {
+			wp_send_json_error( array( 'message' => __( 'Organización no encontrada.', 'arriendo-facil' ) ), 404 );
+		}
+
+		$org_props = Arriendo_Facil_Org_Dashboard::get_org_property_ids( (int) $org->id );
+		if ( ! in_array( $post_id, $org_props, true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Inmueble no pertenece a esta organización.', 'arriendo-facil' ) ), 403 );
+		}
+
+		$data = Arriendo_Facil_Org_Dashboard::get_property_full_detail( $post_id );
+		wp_send_json_success( $data );
 	}
 
 	public static function handle_set_member_perms(): void {

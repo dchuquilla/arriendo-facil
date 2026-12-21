@@ -354,12 +354,13 @@ class Arriendo_Facil_Org_Dashboard {
 			}
 
 			$details[] = array(
-				'post_id' => $pid,
-				'title'   => $post->post_title ?: ( $address ?: "Inmueble #{$pid}" ),
-				'address' => $address ?: $city,
-				'city'    => $city,
-				'status'  => $lease_data ? 'rented' : 'available',
-				'lease'   => $lease_data,
+				'post_id'       => $pid,
+				'title'         => $post->post_title ?: ( $address ?: "Inmueble #{$pid}" ),
+				'address'       => $address ?: $city,
+				'city'          => $city,
+				'status'        => $lease_data ? 'rented' : 'available',
+				'lease'         => $lease_data,
+				'thumbnail_url' => (string) ( get_the_post_thumbnail_url( $pid, 'medium' ) ?: '' ),
 			);
 		}
 

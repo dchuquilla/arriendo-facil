@@ -160,9 +160,21 @@ class Arriendo_Facil_Org_Access_Guard {
 	private static function render_suspended_screen( WP_Error $error, int $user_id ): void {
 		$manager = self::get_manager_info( $user_id );
 
-		// Prefer first+last name; fall back to display_name only if both are empty.
-		$manager_full  = $manager ? trim( (string) $manager->first_name . ' ' . (string) $manager->last_name ) : '';
-		$manager_name  = $manager ? esc_html( $manager_full ?: ( $manager->display_name ?: '' ) ) : '';
+		// Use the same name resolution as the app's topbar:
+		// af_property_admin → af_contact_name; fallback to first+last, then display_name.
+		$manager_name = '';
+		if ( $manager ) {
+			if ( in_array( 'af_property_admin', (array) $manager->roles, true ) ) {
+				$manager_name = (string) get_user_meta( (int) $manager->ID, 'af_contact_name', true );
+			}
+			if ( '' === $manager_name ) {
+				$manager_name = trim( (string) $manager->first_name . ' ' . (string) $manager->last_name );
+			}
+			if ( '' === $manager_name ) {
+				$manager_name = (string) $manager->display_name;
+			}
+			$manager_name = esc_html( $manager_name );
+		}
 		$manager_email = $manager ? self::mask_email( $manager->user_email ) : '';
 
 		?>

@@ -46,7 +46,17 @@ $hub_sri_ready = ! empty( $hub_cfg['ruc'] ) && ! empty( $hub_cfg['cert_filename'
 
 // Cobros pagados sin factura: alimenta el contador de la pestaña principal.
 $hub_pending_args = array();
-if ( ! current_user_can( 'manage_options' ) && class_exists( 'Arriendo_Facil_Accommodation' ) && Arriendo_Facil_Accommodation::user_is_owner() ) {
+if ( $_bv_is_org_member ) {
+	// Org members see only charges for their assigned properties.
+	$_bv_accessible = class_exists( 'Arriendo_Facil_Tenancy' )
+		? Arriendo_Facil_Tenancy::accessible_accommodation_ids( $_bv_user->ID )
+		: array();
+	if ( ! empty( $_bv_accessible ) ) {
+		$hub_pending_args['owner_accommodation_ids'] = $_bv_accessible;
+	} else {
+		$hub_pending_args['owner_accommodation_ids'] = array( -1 ); // No results sentinel.
+	}
+} elseif ( ! current_user_can( 'manage_options' ) && class_exists( 'Arriendo_Facil_Accommodation' ) && Arriendo_Facil_Accommodation::user_is_owner() ) {
 	$hub_pending_args['owner_accommodation_ids'] = Arriendo_Facil_Accommodation::get_owner_accommodation_ids( get_current_user_id() );
 }
 $hub_pending_leases = array();
@@ -61,8 +71,11 @@ $hub_ready = array(
 	'firma'  => $hub_sri_ready,
 );
 global $wpdb;
-$hub_points_sql = ( $hub_scope_owner = ! current_user_can( 'manage_options' ) )
-	? $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}af_emission_points WHERE activo = 1 AND owner_id = %d", get_current_user_id() )
+// Org members check points under the org admin's owner_id, not their own.
+$hub_scope_owner    = ! current_user_can( 'manage_options' );
+$hub_points_owner   = $_bv_is_org_member ? $_bv_config_scope : get_current_user_id();
+$hub_points_sql     = $hub_scope_owner
+	? $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}af_emission_points WHERE activo = 1 AND owner_id = %d", $hub_points_owner )
 	: "SELECT COUNT(*) FROM {$wpdb->prefix}af_emission_points WHERE activo = 1 AND owner_id IS NULL";
 $hub_ready['punto'] = (int) $wpdb->get_var( $hub_points_sql ) > 0;
 $hub_done           = count( array_filter( $hub_ready ) );

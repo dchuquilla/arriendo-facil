@@ -12,7 +12,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 	return;
 }
 
-$pending_cfg   = Arriendo_Facil_SRI_Config::get();
+// Org members use the org admin's SRI config to check readiness.
+$_bp_user     = wp_get_current_user();
+$_bp_scope_id = null; // null → infer from current user (default for everyone else).
+if ( $_bp_user->exists() && in_array( 'af_org_member', (array) $_bp_user->roles, true )
+	&& class_exists( 'Arriendo_Facil_Organization' ) ) {
+	$_bp_org = Arriendo_Facil_Organization::get_org_for_user( $_bp_user->ID );
+	if ( $_bp_org && ! empty( $_bp_org->owner_user_id ) ) {
+		$_bp_scope_id = (int) $_bp_org->owner_user_id;
+	}
+}
+$pending_cfg   = null !== $_bp_scope_id
+	? Arriendo_Facil_SRI_Config::get( $_bp_scope_id )
+	: Arriendo_Facil_SRI_Config::get();
 $pending_ready = ! empty( $pending_cfg['ruc'] ) && ! empty( $pending_cfg['cert_filename'] );
 $pending_nonce = wp_create_nonce( 'af_billing_nonce' );
 ?>

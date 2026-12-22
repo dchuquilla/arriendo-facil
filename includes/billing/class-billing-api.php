@@ -662,12 +662,30 @@ class Arriendo_Facil_Billing_API {
 	private function can_manage_billing(): bool {
 		$default_capability = apply_filters( 'af_billing_capability', 'af_view_billing' );
 		if ( ! current_user_can( (string) $default_capability ) ) {
-			return false;
+			// Org members may not have this generic capability — check their module permission separately.
+			$user = wp_get_current_user();
+			$is_org_member_with_billing = $user->exists()
+				&& in_array( 'af_org_member', (array) $user->roles, true )
+				&& class_exists( 'Arriendo_Facil_Org_Permissions' )
+				&& Arriendo_Facil_Org_Permissions::can_access( $user->ID, Arriendo_Facil_Org_Permissions::MODULE_BILLING );
+			if ( ! $is_org_member_with_billing ) {
+				return false;
+			}
 		}
-		// Solo administradores y gestores de propiedades operan facturación;
-		// cualquier otro rol con la capacidad queda fuera (sin datos de terceros).
-		return current_user_can( 'manage_options' )
-			|| ( class_exists( 'Arriendo_Facil_Accommodation' ) && Arriendo_Facil_Accommodation::user_is_owner() );
+		// Global admins always pass.
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+		// Regular property owners.
+		if ( class_exists( 'Arriendo_Facil_Accommodation' ) && Arriendo_Facil_Accommodation::user_is_owner() ) {
+			return true;
+		}
+		// Org members with billing permission.
+		$user = wp_get_current_user();
+		return $user->exists()
+			&& in_array( 'af_org_member', (array) $user->roles, true )
+			&& class_exists( 'Arriendo_Facil_Org_Permissions' )
+			&& Arriendo_Facil_Org_Permissions::can_access( $user->ID, Arriendo_Facil_Org_Permissions::MODULE_BILLING );
 	}
 
 	/**
@@ -683,12 +701,6 @@ class Arriendo_Facil_Billing_API {
 		if ( current_user_can( 'manage_options' ) ) {
 			return true;
 		}
-		if ( ! class_exists( 'Arriendo_Facil_Accommodation' ) ) {
-			return false;
-		}
-		if ( ! Arriendo_Facil_Accommodation::user_is_owner() ) {
-			return false;
-		}
 
 		global $wpdb;
 		$accommodation_id = (int) $wpdb->get_var(
@@ -701,6 +713,18 @@ class Arriendo_Facil_Billing_API {
 			return false;
 		}
 
+		// Org members: lease must be in one of their assigned properties.
+		$user = wp_get_current_user();
+		if ( $user->exists() && in_array( 'af_org_member', (array) $user->roles, true ) ) {
+			$accessible = class_exists( 'Arriendo_Facil_Tenancy' )
+				? Arriendo_Facil_Tenancy::accessible_accommodation_ids( $user->ID )
+				: array();
+			return in_array( $accommodation_id, array_map( 'intval', (array) $accessible ), true );
+		}
+
+		if ( ! class_exists( 'Arriendo_Facil_Accommodation' ) || ! Arriendo_Facil_Accommodation::user_is_owner() ) {
+			return false;
+		}
 		$owner_ids = Arriendo_Facil_Accommodation::get_owner_accommodation_ids( get_current_user_id() );
 		return in_array( $accommodation_id, array_map( 'intval', (array) $owner_ids ), true );
 	}
@@ -718,9 +742,6 @@ class Arriendo_Facil_Billing_API {
 		if ( current_user_can( 'manage_options' ) ) {
 			return true;
 		}
-		if ( ! class_exists( 'Arriendo_Facil_Accommodation' ) || ! Arriendo_Facil_Accommodation::user_is_owner() ) {
-			return false;
-		}
 
 		// El inmueble de la factura viene del contrato o, si no hay, de la solicitud de servicio.
 		global $wpdb;
@@ -735,6 +756,19 @@ class Arriendo_Facil_Billing_API {
 			)
 		);
 		if ( $accommodation_id <= 0 ) {
+			return false;
+		}
+
+		// Org members: invoice must belong to one of their assigned properties.
+		$user = wp_get_current_user();
+		if ( $user->exists() && in_array( 'af_org_member', (array) $user->roles, true ) ) {
+			$accessible = class_exists( 'Arriendo_Facil_Tenancy' )
+				? Arriendo_Facil_Tenancy::accessible_accommodation_ids( $user->ID )
+				: array();
+			return in_array( $accommodation_id, array_map( 'intval', (array) $accessible ), true );
+		}
+
+		if ( ! class_exists( 'Arriendo_Facil_Accommodation' ) || ! Arriendo_Facil_Accommodation::user_is_owner() ) {
 			return false;
 		}
 		$owner_ids = Arriendo_Facil_Accommodation::get_owner_accommodation_ids( get_current_user_id() );
@@ -1101,6 +1135,14 @@ class Arriendo_Facil_Billing_API {
 	private function billing_scope_accommodation_ids(): ?array {
 		if ( current_user_can( 'manage_options' ) ) {
 			return null;
+		}
+		// Org members see only their assigned properties.
+		$user = wp_get_current_user();
+		if ( $user->exists() && in_array( 'af_org_member', (array) $user->roles, true ) ) {
+			$ids = class_exists( 'Arriendo_Facil_Tenancy' )
+				? Arriendo_Facil_Tenancy::accessible_accommodation_ids( $user->ID )
+				: array();
+			return array_map( 'intval', (array) $ids );
 		}
 		if ( class_exists( 'Arriendo_Facil_Accommodation' ) && Arriendo_Facil_Accommodation::user_is_owner() ) {
 			return array_map( 'intval', (array) Arriendo_Facil_Accommodation::get_owner_accommodation_ids( get_current_user_id() ) );

@@ -14,10 +14,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 global $wpdb;
 
-// ── Owner restriction ──────────────────────────────────────────────────────
+// ── Owner / org-member restriction ────────────────────────────────────────
 $is_owner_view  = class_exists( 'Arriendo_Facil_Accommodation' ) && Arriendo_Facil_Accommodation::user_is_owner();
+$_bc_user       = wp_get_current_user();
+$_bc_org_member = $_bc_user->exists() && in_array( 'af_org_member', (array) $_bc_user->roles, true );
 $owner_where    = '';
-if ( $is_owner_view ) {
+
+// Determine which accommodation IDs are visible to the current user.
+if ( $_bc_org_member ) {
+	// Org members must ONLY see invoices for their assigned properties.
+	$_bc_accessible = class_exists( 'Arriendo_Facil_Tenancy' )
+		? Arriendo_Facil_Tenancy::accessible_accommodation_ids( $_bc_user->ID )
+		: array();
+	if ( empty( $_bc_accessible ) ) {
+		$invoices = array();
+	} else {
+		$_bc_ids_sql = implode( ',', array_map( 'intval', $_bc_accessible ) );
+		$owner_where = " AND COALESCE(l.accommodation_id, cr.accommodation_id) IN ($_bc_ids_sql)";
+	}
+} elseif ( $is_owner_view ) {
 	$owner_acc_ids = Arriendo_Facil_Accommodation::get_owner_accommodation_ids( get_current_user_id() );
 	if ( empty( $owner_acc_ids ) ) {
 		$invoices = array();
@@ -575,11 +590,14 @@ foreach ( $invoices as $inv_row ) {
 	</table>
 	</div>
 	<p id="af-invoice-noresults" class="af-empty__text" role="status" hidden><?php esc_html_e( 'Ningún comprobante coincide con los filtros. Prueba con otro texto, otro rango de fechas o revisa las demás pestañas de estado.', 'arriendo-facil' ); ?></p>
-	<nav id="af-invoice-pager" class="af-invoice-pager" aria-label="<?php esc_attr_e( 'Paginación de comprobantes', 'arriendo-facil' ); ?>" hidden>
-		<button type="button" class="button" id="af-invoice-prev"><?php esc_html_e( 'Anterior', 'arriendo-facil' ); ?></button>
-		<span id="af-invoice-page-label" aria-live="polite"></span>
-		<button type="button" class="button" id="af-invoice-next"><?php esc_html_e( 'Siguiente', 'arriendo-facil' ); ?></button>
-	</nav>
+	<footer class="af-invoice-footer" id="af-invoice-footer">
+		<span class="af-invoice-footer__count" id="af-invoice-range" aria-live="polite"></span>
+		<nav id="af-invoice-pager" class="af-invoice-pager" aria-label="<?php esc_attr_e( 'Paginación de comprobantes', 'arriendo-facil' ); ?>" hidden>
+			<button type="button" class="button" id="af-invoice-prev" aria-label="<?php esc_attr_e( 'Página anterior', 'arriendo-facil' ); ?>">&#8592;</button>
+			<span id="af-invoice-page-label" aria-live="polite"></span>
+			<button type="button" class="button" id="af-invoice-next" aria-label="<?php esc_attr_e( 'Página siguiente', 'arriendo-facil' ); ?>">&#8594;</button>
+		</nav>
+	</footer>
 </div>
 <?php else : ?>
 	<div class="af-empty" style="margin-top: var(--af-space-5);">
@@ -955,7 +973,7 @@ foreach ( $invoices as $inv_row ) {
 	var hubPanel = document.getElementById( 'af-billing-panel-comprobantes' );
 
 	var activeTab = 'autorizadas';
-	var PAGE_SIZE = 25;
+	var PAGE_SIZE = 20;
 	var currentPage = 1;
 	var dateFrom = document.getElementById( 'af-invoice-date-from' );
 	var dateTo = document.getElementById( 'af-invoice-date-to' );
@@ -1030,9 +1048,19 @@ foreach ( $invoices as $inv_row ) {
 			filterCount.textContent = matched.length + ' <?php echo esc_js( __( 'resultados', 'arriendo-facil' ) ); ?>';
 		}
 		if ( noResults ) noResults.hidden = matched.length > 0;
+		var rangeEl = document.getElementById( 'af-invoice-range' );
+		if ( rangeEl ) {
+			if ( matched.length > 0 ) {
+				var rangeFrom = start + 1;
+				var rangeTo   = Math.min( start + PAGE_SIZE, matched.length );
+				rangeEl.textContent = rangeFrom + '–' + rangeTo + ' <?php echo esc_js( __( 'de', 'arriendo-facil' ) ); ?> ' + matched.length + ' <?php echo esc_js( __( 'comprobantes', 'arriendo-facil' ) ); ?>';
+			} else {
+				rangeEl.textContent = '';
+			}
+		}
 		if ( pager ) {
 			pager.hidden = matched.length <= PAGE_SIZE;
-			pageLabel.textContent = '<?php echo esc_js( __( 'Página', 'arriendo-facil' ) ); ?> ' + currentPage + ' / ' + pages;
+			pageLabel.textContent = '<?php echo esc_js( __( 'Pág.', 'arriendo-facil' ) ); ?> ' + currentPage + ' / ' + pages;
 			prevBtn.disabled = currentPage <= 1;
 			nextBtn.disabled = currentPage >= pages;
 		}

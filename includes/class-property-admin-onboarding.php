@@ -710,111 +710,342 @@ class Arriendo_Facil_Property_Admin_Onboarding {
 		$display_name = $user ? $user->display_name : '';
 		$contact_name = (string) get_user_meta( $user_id, 'af_contact_name', true );
 		$shown_name   = $contact_name ?: $display_name;
+		$email        = $user ? $user->user_email : '';
+		$initials     = $this->initials_from( $shown_name );
+
+		// Org info.
+		$org_name       = '';
+		$org_admin_name = '';
+		$prop_count     = 0;
+		if ( class_exists( 'Arriendo_Facil_Organization' ) ) {
+			$org = Arriendo_Facil_Organization::get_org_for_user( $user_id );
+			if ( $org ) {
+				$org_name = ! empty( $org->name ) ? $org->name : '';
+				$admin    = get_userdata( (int) $org->owner_user_id );
+				if ( $admin ) {
+					$admin_contact = (string) get_user_meta( $admin->ID, 'af_contact_name', true );
+					$org_admin_name = $admin_contact ?: $admin->display_name;
+				}
+			}
+		}
+		if ( class_exists( 'Arriendo_Facil_Org_Dashboard' ) ) {
+			$prop_count = count( Arriendo_Facil_Org_Dashboard::get_member_property_ids( $user_id ) );
+		}
 		?>
-		<div class="wrap af-profile-wrap">
-			<h1 class="af-profile-wrap__title screen-reader-text"><?php esc_html_e( 'Mi perfil', 'arriendo-facil' ); ?></h1>
+		<div class="wrap af-omp-wrap" id="af-omp-wrap">
+			<h1 class="screen-reader-text"><?php esc_html_e( 'Mi perfil', 'arriendo-facil' ); ?></h1>
 
-			<div class="af-org-member-profile">
-
-				<!-- Avatar card -->
-				<div class="af-org-member-profile__card">
-					<div class="af-org-mp__section-label"><?php esc_html_e( 'Foto de perfil', 'arriendo-facil' ); ?></div>
-					<div class="af-org-mp__avatar-wrap">
-						<div class="af-org-mp__avatar" id="af-omp-avatar-preview">
+			<!-- Hero -->
+			<div class="af-omp-hero" data-omp-animate="hero">
+				<div class="af-omp-hero__bg" aria-hidden="true"></div>
+				<div class="af-omp-hero__inner">
+					<div class="af-omp-hero__avatar-wrap">
+						<div class="af-omp-hero__avatar" id="af-omp-avatar-preview">
 							<?php if ( $avatar_url ) : ?>
 								<img src="<?php echo esc_url( $avatar_url ); ?>" alt="<?php echo esc_attr( $shown_name ); ?>" />
 							<?php else : ?>
-								<span class="af-org-mp__avatar-initials"><?php echo esc_html( $this->initials_from( $shown_name ) ); ?></span>
+								<span class="af-omp-hero__initials"><?php echo esc_html( $initials ); ?></span>
 							<?php endif; ?>
 						</div>
-						<div class="af-org-mp__avatar-actions">
-							<label class="button af-org-mp__upload-btn" for="af-omp-photo-input">
-								<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" width="14" height="14" aria-hidden="true"><path d="M10 13V7M7 10l3-3 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="3" y="3" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.5"/></svg>
-								<?php esc_html_e( 'Cambiar foto', 'arriendo-facil' ); ?>
-								<input type="file" id="af-omp-photo-input" accept="image/jpeg,image/png,image/webp" class="af-org-mp__file-input" />
-							</label>
+						<label class="af-omp-hero__photo-btn" for="af-omp-photo-input" title="<?php esc_attr_e( 'Cambiar foto', 'arriendo-facil' ); ?>">
+							<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+							<input type="file" id="af-omp-photo-input" accept="image/jpeg,image/png,image/webp" class="af-omp-hero__file-input" />
+						</label>
+					</div>
+					<div class="af-omp-hero__info">
+						<h2 class="af-omp-hero__name" id="af-omp-hero-name"><?php echo esc_html( $shown_name ?: __( 'Sin nombre', 'arriendo-facil' ) ); ?></h2>
+						<div class="af-omp-hero__meta">
+							<span class="af-omp-hero__badge"><?php esc_html_e( 'Miembro de equipo', 'arriendo-facil' ); ?></span>
+							<?php if ( $org_name ) : ?>
+								<span class="af-omp-hero__org">
+									<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+									<?php echo esc_html( $org_name ); ?>
+								</span>
+							<?php endif; ?>
+						</div>
+						<p class="af-omp-hero__email">
+							<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+							<?php echo esc_html( $email ); ?>
+						</p>
+					</div>
+					<div class="af-omp-hero__stats">
+						<div class="af-omp-hero__stat">
+							<span class="af-omp-hero__stat-num"><?php echo (int) $prop_count; ?></span>
+							<span class="af-omp-hero__stat-lbl"><?php esc_html_e( 'Inmuebles', 'arriendo-facil' ); ?></span>
+						</div>
+						<?php if ( $org_admin_name ) : ?>
+						<div class="af-omp-hero__stat">
+							<span class="af-omp-hero__stat-num af-omp-hero__stat-num--sm"><?php echo esc_html( $this->initials_from( $org_admin_name ) ); ?></span>
+							<span class="af-omp-hero__stat-lbl"><?php esc_html_e( 'Gestor', 'arriendo-facil' ); ?></span>
+						</div>
+						<?php endif; ?>
+					</div>
+				</div>
+				<p class="af-omp-photo-status" id="af-omp-photo-status" role="alert" aria-live="polite"></p>
+			</div>
+
+			<!-- Grid -->
+			<div class="af-omp-grid">
+
+				<!-- Nombre card -->
+				<div class="af-omp-card" data-omp-animate="card">
+					<div class="af-omp-card__head">
+						<svg class="af-omp-card__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+						<div>
+							<h3 class="af-omp-card__title"><?php esc_html_e( 'Nombre de contacto', 'arriendo-facil' ); ?></h3>
+							<p class="af-omp-card__desc"><?php esc_html_e( 'Nombre que aparece en el sistema.', 'arriendo-facil' ); ?></p>
+						</div>
+					</div>
+					<form id="af-omp-name-form" novalidate class="af-omp-card__body">
+						<div class="af-omp-field">
+							<label class="af-omp-field__label" for="af-omp-name"><?php esc_html_e( 'Nombre completo', 'arriendo-facil' ); ?></label>
+							<input class="af-omp-field__input" type="text" id="af-omp-name" name="contact_name" value="<?php echo esc_attr( $shown_name ); ?>" maxlength="120" required autocomplete="name" />
+						</div>
+						<p class="af-omp-status" id="af-omp-name-status" role="alert" aria-live="polite"></p>
+						<div class="af-omp-card__actions">
+							<button type="submit" class="af-omp-btn af-omp-btn--primary">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+								<?php esc_html_e( 'Guardar nombre', 'arriendo-facil' ); ?>
+							</button>
+						</div>
+					</form>
+				</div>
+
+				<!-- Contraseña card -->
+				<div class="af-omp-card" data-omp-animate="card">
+					<div class="af-omp-card__head">
+						<svg class="af-omp-card__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+						<div>
+							<h3 class="af-omp-card__title"><?php esc_html_e( 'Seguridad', 'arriendo-facil' ); ?></h3>
+							<p class="af-omp-card__desc"><?php esc_html_e( 'Cambia tu contraseña de acceso.', 'arriendo-facil' ); ?></p>
+						</div>
+					</div>
+					<form id="af-omp-pass-form" novalidate class="af-omp-card__body">
+						<div class="af-omp-field">
+							<label class="af-omp-field__label" for="af-omp-pass-current"><?php esc_html_e( 'Contraseña actual', 'arriendo-facil' ); ?></label>
+							<div class="af-omp-field__eye-wrap">
+								<input class="af-omp-field__input" type="password" id="af-omp-pass-current" name="current_password" autocomplete="current-password" required />
+								<button type="button" class="af-omp-field__eye" aria-label="<?php esc_attr_e( 'Ver contraseña', 'arriendo-facil' ); ?>">
+									<svg class="af-omp-eye-off" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+									<svg class="af-omp-eye-on" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+								</button>
+							</div>
+						</div>
+						<div class="af-omp-field">
+							<label class="af-omp-field__label" for="af-omp-pass-new"><?php esc_html_e( 'Nueva contraseña', 'arriendo-facil' ); ?></label>
+							<div class="af-omp-field__eye-wrap">
+								<input class="af-omp-field__input" type="password" id="af-omp-pass-new" name="new_password" autocomplete="new-password" minlength="8" required />
+								<button type="button" class="af-omp-field__eye" aria-label="<?php esc_attr_e( 'Ver contraseña', 'arriendo-facil' ); ?>">
+									<svg class="af-omp-eye-off" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+									<svg class="af-omp-eye-on" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+								</button>
+							</div>
+						</div>
+						<div class="af-omp-field">
+							<label class="af-omp-field__label" for="af-omp-pass-confirm"><?php esc_html_e( 'Confirmar nueva contraseña', 'arriendo-facil' ); ?></label>
+							<div class="af-omp-field__eye-wrap">
+								<input class="af-omp-field__input" type="password" id="af-omp-pass-confirm" name="confirm_password" autocomplete="new-password" minlength="8" required />
+								<button type="button" class="af-omp-field__eye" aria-label="<?php esc_attr_e( 'Ver contraseña', 'arriendo-facil' ); ?>">
+									<svg class="af-omp-eye-off" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+									<svg class="af-omp-eye-on" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+								</button>
+							</div>
+						</div>
+						<!-- Strength bar -->
+						<div class="af-omp-strength" id="af-omp-strength" aria-live="polite" hidden>
+							<div class="af-omp-strength__bar"><div class="af-omp-strength__fill" id="af-omp-strength-fill"></div></div>
+							<span class="af-omp-strength__label" id="af-omp-strength-label"></span>
+						</div>
+						<p class="af-omp-status" id="af-omp-pass-status" role="alert" aria-live="polite"></p>
+						<div class="af-omp-card__actions">
+							<button type="submit" class="af-omp-btn af-omp-btn--primary">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+								<?php esc_html_e( 'Cambiar contraseña', 'arriendo-facil' ); ?>
+							</button>
+						</div>
+					</form>
+				</div>
+
+				<!-- Foto de perfil card -->
+				<div class="af-omp-card af-omp-card--photo" data-omp-animate="card">
+					<div class="af-omp-card__head">
+						<svg class="af-omp-card__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+						<div>
+							<h3 class="af-omp-card__title"><?php esc_html_e( 'Foto de perfil', 'arriendo-facil' ); ?></h3>
+							<p class="af-omp-card__desc"><?php esc_html_e( 'JPG, PNG o WebP · Máx. 2 MB.', 'arriendo-facil' ); ?></p>
+						</div>
+					</div>
+					<div class="af-omp-card__body af-omp-photo-body">
+						<div class="af-omp-photo-preview" id="af-omp-photo-mini">
 							<?php if ( $avatar_url ) : ?>
-							<button type="button" class="button af-org-mp__remove-btn" id="af-omp-remove-photo">
+								<img src="<?php echo esc_url( $avatar_url ); ?>" alt="<?php echo esc_attr( $shown_name ); ?>" />
+							<?php else : ?>
+								<span><?php echo esc_html( $initials ); ?></span>
+							<?php endif; ?>
+						</div>
+						<div class="af-omp-photo-actions">
+							<label class="af-omp-btn af-omp-btn--secondary" for="af-omp-photo-input2">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+								<?php esc_html_e( 'Subir foto', 'arriendo-facil' ); ?>
+								<input type="file" id="af-omp-photo-input2" accept="image/jpeg,image/png,image/webp" class="af-omp-hero__file-input" />
+							</label>
+							<button type="button" id="af-omp-remove-photo" class="af-omp-btn af-omp-btn--danger" <?php echo $avatar_url ? '' : 'hidden'; ?>>
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
 								<?php esc_html_e( 'Quitar', 'arriendo-facil' ); ?>
 							</button>
-							<?php endif; ?>
 						</div>
-						<p class="af-org-mp__hint"><?php esc_html_e( 'JPG, PNG o WebP · Máx. 2 MB', 'arriendo-facil' ); ?></p>
 					</div>
-					<p class="af-org-mp__status" id="af-omp-photo-status" role="alert" aria-live="polite"></p>
 				</div>
 
-				<!-- Name card -->
-				<div class="af-org-member-profile__card">
-					<div class="af-org-mp__section-label"><?php esc_html_e( 'Nombre de contacto', 'arriendo-facil' ); ?></div>
-					<form id="af-omp-name-form" novalidate>
-						<div class="af-org-mp__field">
-							<label for="af-omp-name"><?php esc_html_e( 'Nombre completo', 'arriendo-facil' ); ?></label>
-							<input type="text" id="af-omp-name" name="contact_name" value="<?php echo esc_attr( $shown_name ); ?>" maxlength="120" required />
+				<?php if ( $org_admin_name || $org_name ) : ?>
+				<!-- Organización card (read-only info) -->
+				<div class="af-omp-card af-omp-card--org" data-omp-animate="card">
+					<div class="af-omp-card__head">
+						<svg class="af-omp-card__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+						<div>
+							<h3 class="af-omp-card__title"><?php esc_html_e( 'Mi organización', 'arriendo-facil' ); ?></h3>
+							<p class="af-omp-card__desc"><?php esc_html_e( 'Información de tu equipo.', 'arriendo-facil' ); ?></p>
 						</div>
-						<p class="af-org-mp__status" id="af-omp-name-status" role="alert" aria-live="polite"></p>
-						<button type="submit" class="button button-primary"><?php esc_html_e( 'Guardar nombre', 'arriendo-facil' ); ?></button>
-					</form>
+					</div>
+					<div class="af-omp-card__body">
+						<?php if ( $org_name ) : ?>
+						<div class="af-omp-info-row">
+							<span class="af-omp-info-row__label"><?php esc_html_e( 'Organización', 'arriendo-facil' ); ?></span>
+							<span class="af-omp-info-row__val"><?php echo esc_html( $org_name ); ?></span>
+						</div>
+						<?php endif; ?>
+						<?php if ( $org_admin_name ) : ?>
+						<div class="af-omp-info-row">
+							<span class="af-omp-info-row__label"><?php esc_html_e( 'Gestor admin.', 'arriendo-facil' ); ?></span>
+							<span class="af-omp-info-row__val"><?php echo esc_html( $org_admin_name ); ?></span>
+						</div>
+						<?php endif; ?>
+						<div class="af-omp-info-row">
+							<span class="af-omp-info-row__label"><?php esc_html_e( 'Inmuebles asignados', 'arriendo-facil' ); ?></span>
+							<span class="af-omp-info-row__val"><strong><?php echo (int) $prop_count; ?></strong></span>
+						</div>
+					</div>
 				</div>
+				<?php endif; ?>
 
-				<!-- Password card -->
-				<div class="af-org-member-profile__card">
-					<div class="af-org-mp__section-label"><?php esc_html_e( 'Cambiar contraseña', 'arriendo-facil' ); ?></div>
-					<form id="af-omp-pass-form" novalidate>
-						<div class="af-org-mp__field">
-							<label for="af-omp-pass-current"><?php esc_html_e( 'Contraseña actual', 'arriendo-facil' ); ?></label>
-							<input type="password" id="af-omp-pass-current" name="current_password" autocomplete="current-password" required />
-						</div>
-						<div class="af-org-mp__field">
-							<label for="af-omp-pass-new"><?php esc_html_e( 'Nueva contraseña', 'arriendo-facil' ); ?></label>
-							<input type="password" id="af-omp-pass-new" name="new_password" autocomplete="new-password" minlength="8" required />
-						</div>
-						<div class="af-org-mp__field">
-							<label for="af-omp-pass-confirm"><?php esc_html_e( 'Confirmar nueva contraseña', 'arriendo-facil' ); ?></label>
-							<input type="password" id="af-omp-pass-confirm" name="confirm_password" autocomplete="new-password" minlength="8" required />
-						</div>
-						<p class="af-org-mp__status" id="af-omp-pass-status" role="alert" aria-live="polite"></p>
-						<button type="submit" class="button button-primary"><?php esc_html_e( 'Cambiar contraseña', 'arriendo-facil' ); ?></button>
-					</form>
-				</div>
-
-			</div><!-- /.af-org-member-profile -->
-		</div>
+			</div><!-- .af-omp-grid -->
+		</div><!-- .af-omp-wrap -->
 
 		<style>
-		.af-org-member-profile {
-			max-width: 580px; margin: 24px 0; display: flex; flex-direction: column; gap: 20px;
-		}
-		.af-org-member-profile__card {
-			background: #fff; border: 1px solid #E5E7EB; border-radius: 12px; padding: 24px;
-		}
-		.af-org-mp__section-label {
-			font-size: .6875rem; font-weight: 700; text-transform: uppercase;
-			letter-spacing: .07em; color: #6B7280; margin-bottom: 16px;
-		}
-		.af-org-mp__avatar-wrap { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-		.af-org-mp__avatar {
-			width: 72px; height: 72px; border-radius: 50%; overflow: hidden; flex-shrink: 0;
-			background: linear-gradient(135deg,#818CF8,#4F46E5);
+		/* ── Reset & tokens ───────────────────────────────────────────── */
+		.af-omp-wrap { --omp-radius: 14px; --omp-gap: 20px; --omp-indigo: #4F46E5; --omp-indigo-light: #818CF8; --omp-border: #E5E7EB; --omp-text: #111827; --omp-muted: #6B7280; --omp-bg: #fff; --omp-surface: #F9FAFB; }
+
+		/* ── Wrapper ──────────────────────────────────────────────────── */
+		.af-omp-wrap { max-width: 920px; margin: 24px 0 48px; }
+
+		/* ── Hero ─────────────────────────────────────────────────────── */
+		.af-omp-hero { position: relative; border-radius: var(--omp-radius); overflow: hidden; margin-bottom: 24px; opacity: 0; }
+		.af-omp-hero__bg { position: absolute; inset: 0; background: linear-gradient(135deg, #312e81 0%, #4338CA 55%, #6366F1 100%); }
+		.af-omp-hero__inner { position: relative; z-index: 1; display: flex; align-items: center; gap: 24px; padding: 32px 36px; flex-wrap: wrap; }
+		.af-omp-hero__avatar-wrap { position: relative; flex-shrink: 0; }
+		.af-omp-hero__avatar {
+			width: 96px; height: 96px; border-radius: 50%; overflow: hidden;
+			background: rgba(255,255,255,.18); border: 3px solid rgba(255,255,255,.35);
 			display: flex; align-items: center; justify-content: center;
-			font-size: 1.3rem; font-weight: 700; color: #fff; letter-spacing: .02em;
-			box-shadow: 0 4px 14px rgba(79,70,229,.25);
+			font-size: 2rem; font-weight: 700; color: #fff; letter-spacing: .02em;
+			box-shadow: 0 8px 32px rgba(0,0,0,.2);
 		}
-		.af-org-mp__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-		.af-org-mp__avatar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-		.af-org-mp__upload-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-		.af-org-mp__file-input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
-		.af-org-mp__remove-btn { color: #B03A36 !important; border-color: #FCA5A5 !important; }
-		.af-org-mp__hint { font-size: .75rem; color: #9CA3AF; margin: 6px 0 0; width: 100%; }
-		.af-org-mp__field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
-		.af-org-mp__field label { font-weight: 500; font-size: .875rem; }
-		.af-org-mp__field input { width: 100%; max-width: 380px; box-sizing: border-box; }
-		.af-org-mp__status { min-height: 1.4em; font-size: .875rem; margin: 0 0 10px; }
-		.af-org-mp__status.is-ok  { color: #2E7D32; }
-		.af-org-mp__status.is-err { color: #B03A36; }
-		@media (max-width: 600px) {
-			.af-org-mp__avatar-wrap { flex-direction: column; align-items: flex-start; }
-			.af-org-mp__field input { max-width: 100%; }
+		.af-omp-hero__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+		.af-omp-hero__photo-btn {
+			position: absolute; bottom: 2px; right: 2px;
+			width: 28px; height: 28px; border-radius: 50%;
+			background: rgba(255,255,255,.9); backdrop-filter: blur(4px);
+			display: flex; align-items: center; justify-content: center;
+			cursor: pointer; color: #374151;
+			box-shadow: 0 2px 8px rgba(0,0,0,.18);
+			transition: transform .18s, background .18s;
+		}
+		.af-omp-hero__photo-btn:hover { transform: scale(1.12); background: #fff; }
+		.af-omp-hero__file-input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+		.af-omp-hero__info { flex: 1; min-width: 180px; }
+		.af-omp-hero__name { margin: 0 0 8px; font-size: 1.5rem; font-weight: 700; color: #fff; line-height: 1.2; }
+		.af-omp-hero__meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+		.af-omp-hero__badge { background: rgba(255,255,255,.18); color: #fff; font-size: .72rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); }
+		.af-omp-hero__org { display: inline-flex; align-items: center; gap: 5px; color: rgba(255,255,255,.8); font-size: .8rem; }
+		.af-omp-hero__email { margin: 0; display: inline-flex; align-items: center; gap: 6px; color: rgba(255,255,255,.65); font-size: .82rem; }
+		.af-omp-hero__stats { display: flex; gap: 24px; margin-left: auto; }
+		.af-omp-hero__stat { text-align: center; }
+		.af-omp-hero__stat-num { display: block; font-size: 1.75rem; font-weight: 700; color: #fff; line-height: 1; }
+		.af-omp-hero__stat-num--sm { font-size: 1.1rem; background: rgba(255,255,255,.2); border-radius: 50%; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; margin: 0 auto; }
+		.af-omp-hero__stat-lbl { font-size: .72rem; color: rgba(255,255,255,.65); text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; display: block; }
+		.af-omp-photo-status { position: relative; z-index: 1; margin: 0; padding: 6px 36px 10px; font-size: .82rem; min-height: 1em; }
+		.af-omp-photo-status.is-ok  { color: #A7F3D0; }
+		.af-omp-photo-status.is-err { color: #FCA5A5; }
+
+		/* ── Grid ─────────────────────────────────────────────────────── */
+		.af-omp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--omp-gap); }
+
+		/* ── Cards ────────────────────────────────────────────────────── */
+		.af-omp-card { background: var(--omp-bg); border: 1px solid var(--omp-border); border-radius: var(--omp-radius); overflow: hidden; opacity: 0; }
+		.af-omp-card__head { display: flex; align-items: flex-start; gap: 12px; padding: 20px 22px 16px; border-bottom: 1px solid var(--omp-border); }
+		.af-omp-card__icon { color: var(--omp-indigo); flex-shrink: 0; margin-top: 2px; }
+		.af-omp-card__title { margin: 0 0 2px; font-size: .95rem; font-weight: 600; color: var(--omp-text); }
+		.af-omp-card__desc { margin: 0; font-size: .8rem; color: var(--omp-muted); }
+		.af-omp-card__body { padding: 20px 22px; }
+		.af-omp-card__actions { margin-top: 16px; }
+
+		/* ── Fields ───────────────────────────────────────────────────── */
+		.af-omp-field { margin-bottom: 14px; }
+		.af-omp-field__label { display: block; font-size: .82rem; font-weight: 500; color: #374151; margin-bottom: 5px; }
+		.af-omp-field__input { width: 100%; box-sizing: border-box; border: 1px solid var(--omp-border); border-radius: 8px; padding: 9px 12px; font-size: .9rem; color: var(--omp-text); background: var(--omp-surface); transition: border-color .15s, box-shadow .15s; outline: none; }
+		.af-omp-field__input:focus { border-color: var(--omp-indigo); box-shadow: 0 0 0 3px rgba(79,70,229,.12); background: #fff; }
+		.af-omp-field__eye-wrap { position: relative; }
+		.af-omp-field__eye-wrap .af-omp-field__input { padding-right: 36px; }
+		.af-omp-field__eye { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--omp-muted); padding: 2px; display: flex; }
+		.af-omp-field__eye:hover { color: var(--omp-indigo); }
+
+		/* ── Strength bar ─────────────────────────────────────────────── */
+		.af-omp-strength { margin-bottom: 14px; }
+		.af-omp-strength__bar { height: 4px; border-radius: 2px; background: var(--omp-border); margin-bottom: 4px; overflow: hidden; }
+		.af-omp-strength__fill { height: 100%; border-radius: 2px; width: 0; transition: width .3s, background .3s; }
+		.af-omp-strength__label { font-size: .75rem; color: var(--omp-muted); }
+
+		/* ── Buttons ──────────────────────────────────────────────────── */
+		.af-omp-btn { display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: 8px; font-size: .88rem; font-weight: 500; cursor: pointer; border: 1px solid transparent; transition: transform .15s, box-shadow .15s, opacity .15s; }
+		.af-omp-btn:disabled { opacity: .55; cursor: not-allowed; }
+		.af-omp-btn--primary { background: var(--omp-indigo); color: #fff; }
+		.af-omp-btn--primary:hover:not(:disabled) { background: #4338CA; box-shadow: 0 4px 14px rgba(79,70,229,.35); transform: translateY(-1px); }
+		.af-omp-btn--secondary { background: var(--omp-surface); color: #374151; border-color: var(--omp-border); }
+		.af-omp-btn--secondary:hover:not(:disabled) { background: var(--omp-border); }
+		.af-omp-btn--danger { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+		.af-omp-btn--danger:hover:not(:disabled) { background: #FEE2E2; }
+
+		/* ── Status ───────────────────────────────────────────────────── */
+		.af-omp-status { min-height: 1.3em; font-size: .82rem; margin: 0 0 2px; }
+		.af-omp-status.is-ok  { color: #15803D; }
+		.af-omp-status.is-err { color: #B91C1C; }
+
+		/* ── Photo card ───────────────────────────────────────────────── */
+		.af-omp-photo-body { display: flex; align-items: center; gap: 20px; }
+		.af-omp-photo-preview { width: 72px; height: 72px; border-radius: 50%; background: linear-gradient(135deg,var(--omp-indigo-light),var(--omp-indigo)); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 1.2rem; flex-shrink: 0; overflow: hidden; }
+		.af-omp-photo-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+		.af-omp-photo-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+		/* ── Org info card ────────────────────────────────────────────── */
+		.af-omp-info-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--omp-border); font-size: .88rem; }
+		.af-omp-info-row:last-child { border-bottom: none; padding-bottom: 0; }
+		.af-omp-info-row__label { color: var(--omp-muted); }
+		.af-omp-info-row__val { color: var(--omp-text); font-weight: 500; }
+
+		/* ── Responsive ───────────────────────────────────────────────── */
+		@media (max-width: 720px) {
+			.af-omp-grid { grid-template-columns: 1fr; }
+			.af-omp-hero__inner { padding: 24px 20px; gap: 16px; }
+			.af-omp-hero__stats { margin-left: 0; }
+			.af-omp-hero__name { font-size: 1.2rem; }
+			.af-omp-card__head, .af-omp-card__body { padding: 16px 18px; }
+		}
+		@media (max-width: 480px) {
+			.af-omp-wrap { margin: 12px 0 32px; }
+			.af-omp-hero__inner { flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px 16px; }
+			.af-omp-hero__stats { width: 100%; justify-content: flex-start; }
+			.af-omp-hero__avatar { width: 80px; height: 80px; font-size: 1.6rem; }
+			.af-omp-photo-body { flex-direction: column; align-items: flex-start; }
 		}
 		</style>
 
@@ -823,7 +1054,32 @@ class Arriendo_Facil_Property_Admin_Onboarding {
 		'use strict';
 		var NONCE   = <?php echo wp_json_encode( $nonce ); ?>;
 		var AJAXURL = <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>;
+		var INITIALS = <?php echo wp_json_encode( $initials ); ?>;
 
+		/* ── GSAP entrance animations ─────────────────────────────────── */
+		(function initAnimations() {
+			if (typeof gsap === 'undefined') {
+				// Load GSAP from CDN if not available, then animate.
+				var s = document.createElement('script');
+				s.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js';
+				s.onload = animate;
+				document.head.appendChild(s);
+			} else {
+				animate();
+			}
+		})();
+
+		function animate() {
+			var hero = document.querySelector('.af-omp-hero');
+			var cards = document.querySelectorAll('[data-omp-animate="card"]');
+			gsap.timeline({ defaults: { ease: 'power2.out' } })
+				.to(hero, { opacity: 1, y: 0, duration: .5 }, 0)
+				.fromTo(hero, { y: -18 }, { y: 0, duration: .5 }, 0)
+				.to(cards, { opacity: 1, y: 0, duration: .45, stagger: .08 }, .15)
+				.fromTo(cards, { y: 24 }, { y: 0, duration: .45, stagger: .08 }, .15);
+		}
+
+		/* ── Helpers ──────────────────────────────────────────────────── */
 		function post(action, data) {
 			var body = new URLSearchParams(Object.assign({ action: action, nonce: NONCE }, data));
 			return fetch(AJAXURL, { method: 'POST', credentials: 'same-origin', body: body })
@@ -833,49 +1089,108 @@ class Arriendo_Facil_Property_Admin_Onboarding {
 			var el = document.getElementById(id);
 			if (!el) { return; }
 			el.textContent = msg;
-			el.className = 'af-org-mp__status ' + (ok ? 'is-ok' : 'is-err');
+			el.className = el.className.replace(/\bis-(ok|err)\b/g, '').trim() + ' ' + (ok ? 'is-ok' : (msg ? 'is-err' : ''));
 		}
 
-		/* ── Photo upload ─────────────────────────────────────────────── */
-		var photoInput   = document.getElementById('af-omp-photo-input');
-		var preview      = document.getElementById('af-omp-avatar-preview');
-		var removeBtn    = document.getElementById('af-omp-remove-photo');
+		/* ── Eye toggle ───────────────────────────────────────────────── */
+		document.querySelectorAll('.af-omp-field__eye').forEach(function(btn) {
+			btn.addEventListener('click', function() {
+				var wrap = btn.closest('.af-omp-field__eye-wrap');
+				var inp = wrap && wrap.querySelector('.af-omp-field__input');
+				if (!inp) { return; }
+				var isPass = inp.type === 'password';
+				inp.type = isPass ? 'text' : 'password';
+				btn.querySelector('.af-omp-eye-off').hidden = !isPass;
+				btn.querySelector('.af-omp-eye-on').hidden  = isPass;
+			});
+		});
 
-		if (photoInput) {
-			photoInput.addEventListener('change', function() {
-				var file = this.files[0];
-				if (!file) { return; }
-				if (file.size > 2 * 1024 * 1024) {
-					setStatus('af-omp-photo-status', <?php echo wp_json_encode( __( 'La imagen supera el límite de 2 MB.', 'arriendo-facil' ) ); ?>, false);
-					return;
-				}
-				setStatus('af-omp-photo-status', <?php echo wp_json_encode( __( 'Subiendo…', 'arriendo-facil' ) ); ?>, true);
-				var fd = new FormData();
-				fd.append('action', 'af_org_member_update_profile');
-				fd.append('nonce', NONCE);
-				fd.append('sub', 'photo');
-				fd.append('photo', file, file.name);
-				fetch(AJAXURL, { method: 'POST', credentials: 'same-origin', body: fd })
-					.then(function(r) { return r.json(); })
-					.then(function(res) {
-						if (res && res.success) {
-							preview.innerHTML = '<img src="' + res.data.url + '" alt="" />';
-							setStatus('af-omp-photo-status', res.data.message, true);
-							if (removeBtn) { removeBtn.hidden = false; }
-						} else {
-							setStatus('af-omp-photo-status', (res && res.data && res.data.message) || <?php echo wp_json_encode( __( 'Error al subir.', 'arriendo-facil' ) ); ?>, false);
-						}
-					})
-					.catch(function() { setStatus('af-omp-photo-status', <?php echo wp_json_encode( __( 'Error de red.', 'arriendo-facil' ) ); ?>, false); });
+		/* ── Password strength ────────────────────────────────────────── */
+		var newPassInput = document.getElementById('af-omp-pass-new');
+		var strengthBox  = document.getElementById('af-omp-strength');
+		var strengthFill = document.getElementById('af-omp-strength-fill');
+		var strengthLbl  = document.getElementById('af-omp-strength-label');
+		var STRENGTHS    = [
+			{ label: <?php echo wp_json_encode( __( 'Muy débil', 'arriendo-facil' ) ); ?>, color: '#EF4444', w: '20%' },
+			{ label: <?php echo wp_json_encode( __( 'Débil', 'arriendo-facil' ) ); ?>,     color: '#F97316', w: '40%' },
+			{ label: <?php echo wp_json_encode( __( 'Regular', 'arriendo-facil' ) ); ?>,   color: '#EAB308', w: '60%' },
+			{ label: <?php echo wp_json_encode( __( 'Buena', 'arriendo-facil' ) ); ?>,     color: '#22C55E', w: '80%' },
+			{ label: <?php echo wp_json_encode( __( 'Muy segura', 'arriendo-facil' ) ); ?>,color: '#16A34A', w: '100%' },
+		];
+
+		function passScore(p) {
+			var s = 0;
+			if (p.length >= 8)  { s++; }
+			if (p.length >= 12) { s++; }
+			if (/[A-Z]/.test(p)) { s++; }
+			if (/[0-9]/.test(p)) { s++; }
+			if (/[^A-Za-z0-9]/.test(p)) { s++; }
+			return Math.min(4, s - (s > 0 ? 1 : 0));
+		}
+
+		if (newPassInput && strengthBox) {
+			newPassInput.addEventListener('input', function() {
+				var v = this.value;
+				if (!v) { strengthBox.hidden = true; return; }
+				strengthBox.hidden = false;
+				var lvl = passScore(v);
+				var d = STRENGTHS[lvl];
+				strengthFill.style.width = d.w;
+				strengthFill.style.background = d.color;
+				strengthLbl.textContent = d.label;
 			});
 		}
 
+		/* ── Photo upload (shared for hero + card inputs) ─────────────── */
+		function handlePhotoUpload(file) {
+			if (!file) { return; }
+			if (file.size > 2 * 1024 * 1024) {
+				setStatus('af-omp-photo-status', <?php echo wp_json_encode( __( 'La imagen supera el límite de 2 MB.', 'arriendo-facil' ) ); ?>, false);
+				return;
+			}
+			setStatus('af-omp-photo-status', <?php echo wp_json_encode( __( 'Subiendo…', 'arriendo-facil' ) ); ?>, true);
+			var fd = new FormData();
+			fd.append('action', 'af_org_member_update_profile');
+			fd.append('nonce', NONCE);
+			fd.append('sub', 'photo');
+			fd.append('photo', file, file.name);
+			fetch(AJAXURL, { method: 'POST', credentials: 'same-origin', body: fd })
+				.then(function(r) { return r.json(); })
+				.then(function(res) {
+					if (res && res.success) {
+						var img = '<img src="' + res.data.url + '" alt="" />';
+						['af-omp-avatar-preview', 'af-omp-photo-mini'].forEach(function(id) {
+							var el = document.getElementById(id);
+							if (el) { el.innerHTML = img; }
+						});
+						// Update hero name in topbar if WordPress's global avatar exists.
+						var removeBtn = document.getElementById('af-omp-remove-photo');
+						if (removeBtn) { removeBtn.hidden = false; }
+						setStatus('af-omp-photo-status', res.data.message, true);
+					} else {
+						setStatus('af-omp-photo-status', (res && res.data && res.data.message) || <?php echo wp_json_encode( __( 'Error al subir.', 'arriendo-facil' ) ); ?>, false);
+					}
+				})
+				.catch(function() { setStatus('af-omp-photo-status', <?php echo wp_json_encode( __( 'Error de red.', 'arriendo-facil' ) ); ?>, false); });
+		}
+
+		['af-omp-photo-input', 'af-omp-photo-input2'].forEach(function(id) {
+			var el = document.getElementById(id);
+			if (el) { el.addEventListener('change', function() { handlePhotoUpload(this.files[0]); }); }
+		});
+
+		var removeBtn = document.getElementById('af-omp-remove-photo');
 		if (removeBtn) {
 			removeBtn.addEventListener('click', function() {
 				post('af_org_member_update_profile', { sub: 'remove_photo' })
 					.then(function(res) {
 						if (res && res.success) {
-							preview.innerHTML = '<span class="af-org-mp__avatar-initials"><?php echo esc_js( $this->initials_from( $shown_name ) ); ?></span>';
+							var initHtml = '<span class="af-omp-hero__initials">' + INITIALS + '</span>';
+							var miniHtml = '<span>' + INITIALS + '</span>';
+							var heroAv = document.getElementById('af-omp-avatar-preview');
+							var miniAv = document.getElementById('af-omp-photo-mini');
+							if (heroAv) { heroAv.innerHTML = initHtml; }
+							if (miniAv) { miniAv.innerHTML = miniHtml; }
 							removeBtn.hidden = true;
 							setStatus('af-omp-photo-status', res.data.message, true);
 						}
@@ -890,11 +1205,16 @@ class Arriendo_Facil_Property_Admin_Onboarding {
 				e.preventDefault();
 				var btn = nameForm.querySelector('button[type=submit]');
 				btn.disabled = true;
-				setStatus('af-omp-name-status', '', true);
-				post('af_org_member_update_profile', { sub: 'name', contact_name: nameForm.elements['contact_name'].value.trim() })
+				var newName = nameForm.elements['contact_name'].value.trim();
+				post('af_org_member_update_profile', { sub: 'name', contact_name: newName })
 					.then(function(res) {
 						btn.disabled = false;
 						setStatus('af-omp-name-status', (res && res.data && res.data.message) || '', !!(res && res.success));
+						if (res && res.success) {
+							// Update hero name live.
+							var heroName = document.getElementById('af-omp-hero-name');
+							if (heroName && newName) { heroName.textContent = newName; }
+						}
 					})
 					.catch(function() { btn.disabled = false; setStatus('af-omp-name-status', <?php echo wp_json_encode( __( 'Error de red.', 'arriendo-facil' ) ); ?>, false); });
 			});
@@ -925,7 +1245,7 @@ class Arriendo_Facil_Property_Admin_Onboarding {
 				}).then(function(res) {
 					btn.disabled = false;
 					setStatus('af-omp-pass-status', (res && res.data && res.data.message) || '', !!(res && res.success));
-					if (res && res.success) { passForm.reset(); }
+					if (res && res.success) { passForm.reset(); if (strengthBox) { strengthBox.hidden = true; } }
 				}).catch(function() { btn.disabled = false; setStatus('af-omp-pass-status', <?php echo wp_json_encode( __( 'Error de red.', 'arriendo-facil' ) ); ?>, false); });
 			});
 		}

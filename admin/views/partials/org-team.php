@@ -157,7 +157,14 @@ function af_team_initials( string $name ): string {
 				<tr class="af-member-row" data-uid="<?php echo esc_attr( $mem->user_id ); ?>" data-name="<?php echo esc_attr( mb_strtolower( $name . ' ' . $mem_user->user_email ) ); ?>" tabindex="0" role="button" aria-label="<?php echo esc_attr( sprintf( __( 'Ver detalle de %s', 'arriendo-facil' ), $name ) ); ?>">
 					<td data-label="<?php esc_attr_e( 'Miembro', 'arriendo-facil' ); ?>">
 						<div class="af-team-member-cell">
-							<span class="af-team-avatar" aria-hidden="true"><?php echo esc_html( $initials ); ?></span>
+							<?php
+							$_tm_avatar = (string) get_user_meta( (int) $mem->user_id, 'af_avatar_url', true );
+							if ( $_tm_avatar ) :
+							?>
+								<span class="af-team-avatar af-team-avatar--photo" aria-hidden="true"><img src="<?php echo esc_url( $_tm_avatar ); ?>" alt="" /></span>
+							<?php else : ?>
+								<span class="af-team-avatar" aria-hidden="true"><?php echo esc_html( $initials ); ?></span>
+							<?php endif; ?>
 							<div>
 								<strong class="af-team-name"><?php echo esc_html( $name ); ?></strong>
 								<span class="af-org-panel__email"><?php echo esc_html( $mem_user->user_email ); ?></span>
@@ -375,8 +382,10 @@ function af_team_initials( string $name ): string {
 	flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%;
 	background: linear-gradient(135deg,#6366F1,#4F46E5); color: #fff;
 	font-size: .75rem; font-weight: 700; display: flex; align-items: center; justify-content: center;
-	letter-spacing: .02em; box-shadow: 0 2px 6px rgba(79,70,229,.35);
+	letter-spacing: .02em; box-shadow: 0 2px 6px rgba(79,70,229,.35); overflow: hidden;
 }
+.af-team-avatar--photo { background: none; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+.af-team-avatar--photo img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
 .af-team-name { display: block; font-weight: 600; }
 .af-team-role-pill {
 	display: inline-flex; align-items: center; padding: 2px 10px;
@@ -411,7 +420,7 @@ function af_team_initials( string $name ): string {
 	padding: 20px 24px;
 }
 .af-member-header__avatar {
-	width: 60px; height: 60px; border-radius: 50%; flex-shrink: 0;
+	width: 60px; height: 60px; border-radius: 50%; flex-shrink: 0; overflow: hidden;
 	background: linear-gradient(135deg,#818CF8,#4F46E5); color: #fff;
 	font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; justify-content: center;
 	box-shadow: 0 4px 16px rgba(79,70,229,.3); letter-spacing: .02em;
@@ -753,8 +762,11 @@ function showListView() {
 function renderMemberHeader(member) {
 	var el = document.getElementById('af-member-header');
 	var uid = member.user_id;
+	var avatarInner = member.avatar_url
+		? '<img src="' + esc(member.avatar_url) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />'
+		: esc(initials(member.name));
 	el.innerHTML = '<div class="af-member-header__top">'
-		+ '<div class="af-member-header__avatar">' + esc(initials(member.name)) + '</div>'
+		+ '<div class="af-member-header__avatar">' + avatarInner + '</div>'
 		+ '<div class="af-member-header__info">'
 		+ '<h3 class="af-member-header__name">' + esc(member.name) + '</h3>'
 		+ '<span class="af-member-header__email">' + esc(member.email) + '</span>'

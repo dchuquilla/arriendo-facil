@@ -492,13 +492,14 @@ class Arriendo_Facil_Org_Ajax {
 
 		wp_send_json_success( array(
 			'member' => array(
-				'user_id'    => $target_id,
-				'name'       => $name,
-				'email'      => $user->user_email,
-				'role'       => $role_slug,
-				'role_label' => $role_label,
-				'prop_count' => $mstats['property_count'],
+				'user_id'      => $target_id,
+				'name'         => $name,
+				'email'        => $user->user_email,
+				'role'         => $role_slug,
+				'role_label'   => $role_label,
+				'prop_count'   => $mstats['property_count'],
 				'tenant_count' => $mstats['tenant_count'],
+				'avatar_url'   => (string) get_user_meta( $target_id, 'af_avatar_url', true ),
 			),
 			'properties' => $props,
 		) );

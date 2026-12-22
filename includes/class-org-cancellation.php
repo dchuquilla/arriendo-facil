@@ -123,7 +123,12 @@ class Arriendo_Facil_Org_Cancellation {
 	/**
 	 * Whether the user's organization is blocked (cancelled or suspended).
 	 *
-	 * Returns false for users who do not belong to any org.
+	 * Returns false when:
+	 *  - The user does not belong to any org.
+	 *  - The user IS the org owner AND is on a personal plan (Profesional/Free),
+	 *    meaning they downgraded and now operate as an individual manager.
+	 *
+	 * Org members are always blocked when the org is blocked.
 	 *
 	 * @param int $user_id WP user ID.
 	 * @return bool
@@ -138,14 +143,21 @@ class Arriendo_Facil_Org_Cancellation {
 			return false;
 		}
 
-		return in_array(
-			$org->status,
-			array(
-				Arriendo_Facil_Organization::STATUS_CANCELLED,
-				Arriendo_Facil_Organization::STATUS_SUSPENDED,
-			),
-			true
-		);
+		if ( ! in_array( $org->status, array( Arriendo_Facil_Organization::STATUS_CANCELLED, Arriendo_Facil_Organization::STATUS_SUSPENDED ), true ) ) {
+			return false;
+		}
+
+		// The org is blocked. If this user is the owner and has a personal plan,
+		// they operate as an individual manager and retain their own access.
+		if (
+			(int) $org->owner_user_id === $user_id
+			&& class_exists( 'Arriendo_Facil_Plans' )
+			&& 'empresarial' !== Arriendo_Facil_Plans::get_plan( $user_id )
+		) {
+			return false;
+		}
+
+		return true;
 	}
 
 	/**

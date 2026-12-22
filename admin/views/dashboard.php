@@ -26,7 +26,7 @@ $org             = $is_empresarial && class_exists( 'Arriendo_Facil_Organization
 	? Arriendo_Facil_Organization::get_org_for_user( $uid )
 	: null;
 $is_org_admin    = $org && Arriendo_Facil_Organization::is_org_admin( $uid );
-$is_org_member   = ! $is_org_admin && class_exists( 'Arriendo_Facil_Organization' ) && Arriendo_Facil_Organization::is_org_member( $uid );
+$is_org_member   = ! $is_org_admin && $is_empresarial && class_exists( 'Arriendo_Facil_Organization' ) && Arriendo_Facil_Organization::is_org_member( $uid );
 
 // Caso C: org member — load their org and filter scope to their own properties.
 if ( $is_org_member ) {

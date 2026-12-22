@@ -106,6 +106,9 @@ class Arriendo_Facil_Plans {
 		// las relaciones del inmueble y luego se recalcula qué inmuebles están activos.
 		add_action( 'trashed_post', array( $this, 'on_property_trashed' ), 20 );
 		add_action( 'untrashed_post', array( $this, 'on_property_untrashed' ), 20 );
+
+		// Suspend org when owner downgrades from Empresarial to any personal plan.
+		add_action( 'af_plan_changed', array( $this, 'suspend_org_on_downgrade' ), 20, 3 );
 	}
 
 	/* ------------------------------------------------------------------
@@ -915,6 +918,44 @@ class Arriendo_Facil_Plans {
 		$owner = (int) get_post_meta( $post_id, '_af_owner_id', true );
 		if ( $owner ) {
 			self::apply_property_limit( $owner );
+		}
+	}
+
+	/**
+	 * Syncs org status when the owner's plan changes.
+	 *
+	 * - Empresarial → personal plan: suspend the org (members lose access; data
+	 *   preserved; owner operates independently).
+	 * - Personal plan → Empresarial: reactivate a suspended org so members
+	 *   regain access.
+	 *
+	 * @param int    $user_id  User whose plan changed.
+	 * @param string $plan     New plan key.
+	 * @param string $previous Previous plan key.
+	 */
+	public function suspend_org_on_downgrade( $user_id, $plan, $previous ) {
+		if ( ! class_exists( 'Arriendo_Facil_Organization' ) ) {
+			return;
+		}
+
+		$org = Arriendo_Facil_Organization::get_org_for_user( (int) $user_id );
+		if ( ! $org ) {
+			return;
+		}
+
+		if ( 'empresarial' !== $previous && 'empresarial' === $plan ) {
+			// Upgrading to Empresarial: reactivate a suspended org.
+			if ( Arriendo_Facil_Organization::STATUS_SUSPENDED === $org->status ) {
+				Arriendo_Facil_Organization::update_status( (int) $org->id, Arriendo_Facil_Organization::STATUS_ACTIVE );
+			}
+			return;
+		}
+
+		if ( 'empresarial' === $previous && 'empresarial' !== $plan ) {
+			// Downgrading from Empresarial: suspend the org.
+			if ( Arriendo_Facil_Organization::STATUS_ACTIVE === $org->status ) {
+				Arriendo_Facil_Organization::update_status( (int) $org->id, Arriendo_Facil_Organization::STATUS_SUSPENDED );
+			}
 		}
 	}
 

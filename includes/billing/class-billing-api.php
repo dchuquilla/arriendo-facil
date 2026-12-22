@@ -952,15 +952,15 @@ class Arriendo_Facil_Billing_API {
 
 		$like = '%' . $wpdb->esc_like( $q ) . '%';
 
-		$where_owner = '';
-		if ( class_exists( 'Arriendo_Facil_Accommodation' ) && Arriendo_Facil_Accommodation::user_is_owner() ) {
-			$owner_ids = Arriendo_Facil_Accommodation::get_owner_accommodation_ids( get_current_user_id() );
-			if ( empty( $owner_ids ) ) {
-				wp_send_json_success( array( 'leases' => array() ) );
-				return;
-			}
-			$ids_sql     = implode( ',', array_map( 'intval', $owner_ids ) );
-			$where_owner = " AND l.accommodation_id IN ($ids_sql)";
+		// Restrict to the current user's accessible properties (covers admins, owners and org members).
+		$where_owner = class_exists( 'Arriendo_Facil_Tenancy' )
+			? Arriendo_Facil_Tenancy::accommodation_ids_sql_where( 'l.accommodation_id' )
+			: '';
+
+		// ' AND 1=0' means the user has no accessible properties — return empty immediately.
+		if ( ' AND 1=0' === $where_owner ) {
+			wp_send_json_success( array( 'leases' => array() ) );
+			return;
 		}
 
 		$results = $wpdb->get_results(
@@ -1047,16 +1047,13 @@ class Arriendo_Facil_Billing_API {
 
 		global $wpdb;
 
-		$is_owner_view = class_exists( 'Arriendo_Facil_Accommodation' ) && Arriendo_Facil_Accommodation::user_is_owner();
-		$owner_where   = '';
-		if ( $is_owner_view ) {
-			$owner_acc_ids = Arriendo_Facil_Accommodation::get_owner_accommodation_ids( get_current_user_id() );
-			if ( empty( $owner_acc_ids ) ) {
-				wp_send_json_success( array( 'invoices' => array() ) );
-				return;
-			}
-			$owner_ids_sql = implode( ',', array_map( 'intval', $owner_acc_ids ) );
-			$owner_where   = " AND COALESCE(l.accommodation_id, cr.accommodation_id) IN ($owner_ids_sql)";
+		$owner_where = class_exists( 'Arriendo_Facil_Tenancy' )
+			? Arriendo_Facil_Tenancy::accommodation_ids_sql_where( 'COALESCE(l.accommodation_id, cr.accommodation_id)' )
+			: '';
+
+		if ( ' AND 1=0' === $owner_where ) {
+			wp_send_json_success( array( 'invoices' => array() ) );
+			return;
 		}
 
 		// Consulta al SRI las facturas en proceso del usuario sin esperar al cron (máx. 3, una vez por 45 s).

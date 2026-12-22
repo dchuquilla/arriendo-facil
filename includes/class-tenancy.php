@@ -92,6 +92,33 @@ class Arriendo_Facil_Tenancy {
 	}
 
 	/**
+	 * Returns a SQL WHERE fragment that restricts rows to the user's accessible
+	 * accommodations, ready to concatenate directly into a query.
+	 *
+	 * - Global admins → '' (no restriction, they see everything).
+	 * - Org members   → " AND {$col} IN (1,2,3)" or " AND 1=0" if none assigned.
+	 * - Owners        → " AND {$col} IN (4,5,6)" or " AND 1=0" if none owned.
+	 *
+	 * Never returns a fragment that would let a restricted user see all rows.
+	 *
+	 * @param string $col     Column expression to compare, e.g. "l.accommodation_id"
+	 *                        or "COALESCE(l.accommodation_id, cr.accommodation_id)".
+	 * @param int    $user_id User ID. 0 = current user.
+	 * @return string SQL fragment, always safe (integer-casted IDs).
+	 */
+	public static function accommodation_ids_sql_where( string $col, int $user_id = 0 ): string {
+		$ids = self::accessible_accommodation_ids( $user_id );
+		if ( null === $ids ) {
+			return ''; // Admin → no restriction.
+		}
+		if ( empty( $ids ) ) {
+			return ' AND 1=0'; // No accessible properties → show nothing.
+		}
+		$safe = implode( ',', array_map( 'intval', $ids ) );
+		return " AND {$col} IN ({$safe})";
+	}
+
+	/**
 	 * Every accommodation of the user, including those their plan locked and
 	 * those in the trash.
 	 * Null means unrestricted. Only the Inmuebles screen and the plan
@@ -106,6 +133,13 @@ class Arriendo_Facil_Tenancy {
 		}
 
 		$user_id = $user_id ? absint( $user_id ) : get_current_user_id();
+
+		// Org members: their accessible (assigned) properties, not the owner set.
+		$user = get_user_by( 'id', $user_id );
+		if ( $user && in_array( 'af_org_member', (array) $user->roles, true )
+			&& class_exists( 'Arriendo_Facil_Org_Dashboard' ) ) {
+			return array_map( 'absint', Arriendo_Facil_Org_Dashboard::get_member_property_ids( $user_id ) );
+		}
 
 		return array_map( 'absint', Arriendo_Facil_Accommodation::get_owner_accommodation_ids( $user_id, true, true ) );
 	}

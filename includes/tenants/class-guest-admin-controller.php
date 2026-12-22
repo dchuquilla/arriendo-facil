@@ -611,9 +611,13 @@ class Arriendo_Facil_Guest_Admin_Controller {
 
 		if ( ! Arriendo_Facil_Tenancy::can_manage_all() ) {
 			Arriendo_Facil_Guest::ensure_guest_extra_columns();
-			$owner_ids = Arriendo_Facil_Accommodation::get_owner_accommodation_ids( get_current_user_id() );
-			$ids_sql   = $owner_ids ? implode( ',', array_map( 'intval', $owner_ids ) ) : '0';
-			$guests    = $wpdb->get_results(
+			$accessible = Arriendo_Facil_Tenancy::accessible_accommodation_ids();
+			if ( empty( $accessible ) ) {
+				wp_send_json_success( array( 'guests' => array(), 'total' => 0 ) );
+				return;
+			}
+			$ids_sql = implode( ',', array_map( 'intval', $accessible ) );
+			$guests  = $wpdb->get_results(
 				$wpdb->prepare(
 					"SELECT * FROM {$wpdb->prefix}af_guests WHERE deleted_at IS NULL AND ( accommodation_id IN ($ids_sql) OR created_by = %d OR id IN ( SELECT guest_id FROM {$wpdb->prefix}af_leases WHERE accommodation_id IN ($ids_sql) AND deleted_at IS NULL AND guest_id IS NOT NULL ) ) ORDER BY created_at DESC LIMIT %d OFFSET %d",
 					get_current_user_id(),

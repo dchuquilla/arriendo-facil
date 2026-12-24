@@ -450,48 +450,45 @@ $totals_platform = array(
 							</td>
 							<td data-label="<?php esc_attr_e( 'Acciones', 'arriendo-facil' ); ?>">
 								<div class="af-padmin-actions">
-									<div class="af-padmin-actions__row">
-										<button type="button" class="button af-toggle-license" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-next-status="<?php echo $is_active ? 'suspended' : 'active'; ?>">
-											<?php echo $is_active ? esc_html__( 'Suspender', 'arriendo-facil' ) : esc_html__( 'Activar', 'arriendo-facil' ); ?>
-										</button>
-										<button type="button" class="button af-edit-manager"
+									<button type="button" class="button af-padmin-actions__toggle" aria-expanded="false" aria-haspopup="true">
+										<?php esc_html_e( 'Acciones', 'arriendo-facil' ); ?> <span class="af-padmin-actions__caret" aria-hidden="true">&#9660;</span>
+									</button>
+									<div class="af-padmin-actions__menu" hidden role="menu">
+										<button type="button" class="af-padmin-actions__item af-edit-manager"
+											role="menuitem"
 											data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>"
 											data-email="<?php echo esc_attr( $admin_user->user_email ); ?>"
 											data-contact-name="<?php echo esc_attr( (string) $row['contact_name'] ); ?>"
 											data-company="<?php echo esc_attr( (string) $row['company'] ); ?>"
 											data-phone="<?php echo esc_attr( (string) $row['phone'] ); ?>">
-											<?php esc_html_e( 'Editar', 'arriendo-facil' ); ?>
+											<?php esc_html_e( 'Editar datos', 'arriendo-facil' ); ?>
 										</button>
-										<button type="button" class="button af-btn--danger af-delete-license" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>" data-user-email="<?php echo esc_attr( $admin_user->user_email ); ?>">
-											<?php esc_html_e( 'Eliminar', 'arriendo-facil' ); ?>
+										<button type="button" class="af-padmin-actions__item af-toggle-license" role="menuitem" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-next-status="<?php echo $is_active ? 'suspended' : 'active'; ?>">
+											<?php echo $is_active ? esc_html__( 'Suspender licencia', 'arriendo-facil' ) : esc_html__( 'Activar licencia', 'arriendo-facil' ); ?>
 										</button>
-									</div>
-								<div class="af-padmin-actions__row">
 										<?php if ( $row['must_change_password'] ) : ?>
-											<button type="button" class="button af-resend-credentials" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-email="<?php echo esc_attr( $admin_user->user_email ); ?>" title="<?php esc_attr_e( 'Aún no ha ingresado por primera vez', 'arriendo-facil' ); ?>">
+											<button type="button" class="af-padmin-actions__item af-resend-credentials" role="menuitem" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-email="<?php echo esc_attr( $admin_user->user_email ); ?>">
 												<?php esc_html_e( 'Reenviar acceso', 'arriendo-facil' ); ?>
 											</button>
 										<?php endif; ?>
 										<?php if ( $needs_review ) : ?>
-											<button type="button" class="button af-review-admin" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>">
-												<?php esc_html_e( 'Revisar', 'arriendo-facil' ); ?>
+											<button type="button" class="af-padmin-actions__item af-review-admin" role="menuitem" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>">
+												<?php esc_html_e( 'Revisar documentos', 'arriendo-facil' ); ?>
 											</button>
 										<?php endif; ?>
 										<?php if ( 'empresarial' !== $row_plan ) : ?>
-											<button type="button"
-												class="button af-btn--empresarial af-activate-empresarial"
-												data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>"
-												data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>">
-												<?php esc_html_e( '+ Empresarial', 'arriendo-facil' ); ?>
+											<button type="button" class="af-padmin-actions__item af-padmin-actions__item--empresarial af-activate-empresarial" role="menuitem" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>">
+												<?php esc_html_e( 'Activar Empresarial', 'arriendo-facil' ); ?>
 											</button>
 										<?php else : ?>
-											<button type="button"
-												class="button af-btn--danger af-deactivate-empresarial"
-												data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>"
-												data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>">
-												<?php esc_html_e( '— Empresarial', 'arriendo-facil' ); ?>
+											<button type="button" class="af-padmin-actions__item af-padmin-actions__item--danger af-deactivate-empresarial" role="menuitem" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>">
+												<?php esc_html_e( 'Desactivar Empresarial', 'arriendo-facil' ); ?>
 											</button>
 										<?php endif; ?>
+										<div class="af-padmin-actions__separator" role="separator"></div>
+										<button type="button" class="af-padmin-actions__item af-padmin-actions__item--danger af-delete-license" role="menuitem" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>" data-user-email="<?php echo esc_attr( $admin_user->user_email ); ?>">
+											<?php esc_html_e( 'Eliminar licencia', 'arriendo-facil' ); ?>
+										</button>
 									</div>
 								</div>
 							</td>
@@ -1084,6 +1081,52 @@ $totals_platform = array(
 		}
 	}());
 
+	// Dropdown action menus.
+	document.addEventListener('click', function (e) {
+		const toggle = e.target.closest('.af-padmin-actions__toggle');
+		if (toggle) {
+			const menu = toggle.nextElementSibling;
+			const isOpen = !menu.hidden;
+			// Close all other open menus.
+			document.querySelectorAll('.af-padmin-actions__menu:not([hidden])').forEach(function (m) {
+				m.hidden = true;
+				m.previousElementSibling.setAttribute('aria-expanded', 'false');
+			});
+			if (!isOpen) {
+				menu.hidden = false;
+				toggle.setAttribute('aria-expanded', 'true');
+			}
+			e.stopPropagation();
+			return;
+		}
+		// Close on outside click.
+		if (!e.target.closest('.af-padmin-actions')) {
+			document.querySelectorAll('.af-padmin-actions__menu:not([hidden])').forEach(function (m) {
+				m.hidden = true;
+				m.previousElementSibling.setAttribute('aria-expanded', 'false');
+			});
+		}
+	});
+	document.addEventListener('keydown', function (e) {
+		if (e.key === 'Escape') {
+			document.querySelectorAll('.af-padmin-actions__menu:not([hidden])').forEach(function (m) {
+				m.hidden = true;
+				m.previousElementSibling.setAttribute('aria-expanded', 'false');
+				m.previousElementSibling.focus();
+			});
+		}
+	});
+	// Close the menu when any item inside it is activated.
+	document.querySelectorAll('.af-padmin-actions__item').forEach(function (item) {
+		item.addEventListener('click', function () {
+			const menu = item.closest('.af-padmin-actions__menu');
+			if (menu) {
+				menu.hidden = true;
+				menu.previousElementSibling.setAttribute('aria-expanded', 'false');
+			}
+		});
+	});
+
 	const editModal = document.getElementById('af-edit-manager-modal');
 	if (editModal) {
 		const editEmail       = document.getElementById('af-edit-email');
@@ -1311,7 +1354,16 @@ $totals_platform = array(
 .af-row--hidden { display:none !important; }
 .af-plan-qr-upload { margin:12px 0 20px; display:flex; flex-direction:column; gap:8px; }
 .af-plan-qr-upload__row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-.af-padmin-actions { display:flex; flex-direction:column; gap:5px; min-width:180px; }
-.af-padmin-actions__row { display:flex; gap:4px; flex-wrap:wrap; }
-.af-padmin-actions__row .button { flex:1 1 auto; font-size:12px; padding:3px 8px; min-height:28px; white-space:nowrap; }
+.af-padmin-actions { position:relative; display:inline-block; }
+.af-padmin-actions__toggle { white-space:nowrap; }
+.af-padmin-actions__caret { font-size:9px; vertical-align:middle; }
+.af-padmin-actions__menu { position:absolute; right:0; top:calc(100% + 2px); z-index:9999; min-width:190px; background:#fff; border:1px solid #c3c4c7; border-radius:4px; box-shadow:0 3px 8px rgba(0,0,0,.18); padding:4px 0; }
+.af-padmin-actions__menu[hidden] { display:none; }
+.af-padmin-actions__item { display:block; width:100%; padding:7px 14px; text-align:left; background:none; border:none; border-radius:0; font-size:13px; line-height:1.4; cursor:pointer; color:#1d2327; white-space:nowrap; }
+.af-padmin-actions__item:hover, .af-padmin-actions__item:focus { background:#f0f6fc; color:#135e96; outline:none; }
+.af-padmin-actions__item--danger { color:#b32d2e; }
+.af-padmin-actions__item--danger:hover, .af-padmin-actions__item--danger:focus { background:#fcf0f1; color:#b32d2e; }
+.af-padmin-actions__item--empresarial { color:#2271b1; }
+.af-padmin-actions__item--empresarial:hover, .af-padmin-actions__item--empresarial:focus { background:#f0f6fc; color:#135e96; }
+.af-padmin-actions__separator { height:1px; background:#c3c4c7; margin:4px 0; }
 </style>

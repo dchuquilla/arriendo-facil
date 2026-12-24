@@ -276,9 +276,9 @@
 		}
 
 		function buildMap( address ) {
-			var wrap   = modal.querySelector( '[data-af-cs-modal-map-wrap]' );
-			var iframe = modal.querySelector( '[data-af-cs-modal-map-iframe]' );
-			var link   = modal.querySelector( '[data-af-cs-modal-map-link]' );
+			var wrap     = modal.querySelector( '[data-af-cs-modal-map-wrap]' );
+			var link     = modal.querySelector( '[data-af-cs-modal-map-link]' );
+			var addrText = modal.querySelector( '[data-af-cs-modal-map-addr]' );
 
 			if ( ! wrap ) { return; }
 
@@ -289,12 +289,11 @@
 
 			wrap.hidden = false;
 
-			var encoded = encodeURIComponent( address );
-			if ( iframe ) {
-				iframe.src = 'https://maps.google.com/maps?q=' + encoded + '&output=embed&z=15';
+			if ( addrText ) {
+				addrText.textContent = address;
 			}
 			if ( link ) {
-				link.href = 'https://www.google.com/maps/search/?api=1&query=' + encoded;
+				link.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent( address );
 			}
 		}
 	}

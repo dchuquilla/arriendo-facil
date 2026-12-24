@@ -471,11 +471,10 @@ get_header();
 		<div class="af-cs-modal__overlay" data-af-cs-modal-close></div>
 		<div class="af-cs-modal__panel">
 
-			<button type="button" class="af-cs-modal__close" data-af-cs-modal-close aria-label="<?php esc_attr_e( 'Cerrar', 'arriendo-facil' ); ?>">
-				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-			</button>
-
 			<div class="af-cs-modal__gallery" data-af-cs-modal-gallery>
+				<button type="button" class="af-cs-modal__close" data-af-cs-modal-close aria-label="<?php esc_attr_e( 'Cerrar', 'arriendo-facil' ); ?>">
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+				</button>
 				<div class="af-cs-modal__gallery-track" data-af-cs-modal-track></div>
 				<button type="button" class="af-cs-modal__gallery-nav af-cs-modal__gallery-nav--prev" data-af-cs-modal-prev aria-label="<?php esc_attr_e( 'Foto anterior', 'arriendo-facil' ); ?>">
 					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15,18 9,12 15,6"/></svg>
@@ -489,51 +488,58 @@ get_header();
 
 			<div class="af-cs-modal__content">
 				<div class="af-cs-modal__header">
-					<div>
-						<span class="af-cs-modal__eyebrow" data-af-cs-modal-type></span>
-						<h2 class="af-cs-modal__title" id="af-cs-modal-title" data-af-cs-modal-title></h2>
-						<p class="af-cs-modal__address" data-af-cs-modal-address></p>
-					</div>
-					<div class="af-cs-modal__price-wrap">
+					<span class="af-cs-modal__eyebrow" data-af-cs-modal-type></span>
+					<h2 class="af-cs-modal__title" id="af-cs-modal-title" data-af-cs-modal-title></h2>
+					<p class="af-cs-modal__address" data-af-cs-modal-address></p>
+					<div class="af-cs-modal__header-bottom">
 						<span class="af-cs-modal__badge" data-af-cs-modal-status></span>
 						<p class="af-cs-modal__price" data-af-cs-modal-price></p>
 					</div>
 				</div>
 
-				<ul class="af-cs-modal__specs" data-af-cs-modal-specs></ul>
+				<div class="af-cs-modal__body">
+					<ul class="af-cs-modal__specs" data-af-cs-modal-specs></ul>
 
-				<div class="af-cs-modal__description" data-af-cs-modal-description></div>
+					<div class="af-cs-modal__description" data-af-cs-modal-description></div>
 
-				<dl class="af-cs-modal__facts" data-af-cs-modal-facts></dl>
+					<dl class="af-cs-modal__facts" data-af-cs-modal-facts></dl>
 
-				<div class="af-cs-modal__chips-section" data-af-cs-modal-amenities-wrap>
-					<h3 class="af-cs-modal__section-title"><?php esc_html_e( 'Amenidades', 'arriendo-facil' ); ?></h3>
-					<ul class="af-cs-modal__chips" data-af-cs-modal-amenities></ul>
-				</div>
+					<div class="af-cs-modal__chips-section" data-af-cs-modal-amenities-wrap>
+						<h3 class="af-cs-modal__section-title"><?php esc_html_e( 'Amenidades', 'arriendo-facil' ); ?></h3>
+						<ul class="af-cs-modal__chips" data-af-cs-modal-amenities></ul>
+					</div>
 
-				<div class="af-cs-modal__chips-section" data-af-cs-modal-utilities-wrap>
-					<h3 class="af-cs-modal__section-title"><?php esc_html_e( 'Servicios incluidos', 'arriendo-facil' ); ?></h3>
-					<ul class="af-cs-modal__chips af-cs-modal__chips--util" data-af-cs-modal-utilities></ul>
-				</div>
+					<div class="af-cs-modal__chips-section" data-af-cs-modal-utilities-wrap>
+						<h3 class="af-cs-modal__section-title"><?php esc_html_e( 'Servicios incluidos', 'arriendo-facil' ); ?></h3>
+						<ul class="af-cs-modal__chips af-cs-modal__chips--util" data-af-cs-modal-utilities></ul>
+					</div>
 
 				<div class="af-cs-modal__map-section" data-af-cs-modal-map-wrap>
 					<h3 class="af-cs-modal__section-title"><?php esc_html_e( 'Ubicación', 'arriendo-facil' ); ?></h3>
-					<div class="af-cs-modal__map" data-af-cs-modal-map>
-						<iframe data-af-cs-modal-map-iframe src="" width="100%" height="100%" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" title="<?php esc_attr_e( 'Mapa de ubicación', 'arriendo-facil' ); ?>" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+					<div class="af-cs-modal__map-card">
+						<div class="af-cs-modal__map-bg" aria-hidden="true">
+							<svg class="af-cs-modal__map-grid" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="af-map-grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="1"/></pattern></defs><rect width="100%" height="100%" fill="url(#af-map-grid)"/></svg>
+						</div>
+						<div class="af-cs-modal__map-pin" aria-hidden="true">
+							<svg width="36" height="44" viewBox="0 0 36 44" fill="none"><path d="M18 0C8.059 0 0 8.059 0 18c0 13.5 18 26 18 26S36 31.5 36 18C36 8.059 27.941 0 18 0z" fill="#164a55"/><circle cx="18" cy="18" r="8" fill="#fff"/></svg>
+						</div>
+						<p class="af-cs-modal__map-addr-text" data-af-cs-modal-map-addr></p>
 					</div>
-					<a class="af-cs-btn af-cs-btn--map" data-af-cs-modal-map-link href="#" target="_blank" rel="noopener noreferrer">
+					<a class="af-cs-btn af-cs-btn--map-full" data-af-cs-modal-map-link href="#" target="_blank" rel="noopener noreferrer">
 						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
 						<?php esc_html_e( 'Abrir ubicación en Google Maps', 'arriendo-facil' ); ?>
 					</a>
 				</div>
 
 				<div class="af-cs-modal__actions">
-					<a class="af-cs-btn af-cs-btn--whatsapp" data-af-cs-modal-whatsapp href="#" target="_blank" rel="noopener noreferrer" hidden>
-						<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>
-						<?php esc_html_e( 'Contactar por WhatsApp', 'arriendo-facil' ); ?>
-					</a>
-				</div>
-			</div>
+						<a class="af-cs-btn af-cs-btn--whatsapp" data-af-cs-modal-whatsapp href="#" target="_blank" rel="noopener noreferrer" hidden>
+							<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>
+							<?php esc_html_e( 'Contactar por WhatsApp', 'arriendo-facil' ); ?>
+						</a>
+					</div>
+
+				</div><!-- /.af-cs-modal__body -->
+			</div><!-- /.af-cs-modal__content -->
 		</div>
 	</div>
 

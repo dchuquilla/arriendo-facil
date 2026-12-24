@@ -620,6 +620,11 @@
 	z-index: 9999;
 	display: -webkit-flex;
 	display: flex;
+	-webkit-align-items: center;
+	align-items: center;
+	-webkit-justify-content: center;
+	justify-content: center;
+	padding: 20px;
 }
 
 .af-cs-modal[hidden] {
@@ -629,9 +634,9 @@
 .af-cs-modal__overlay {
 	position: absolute;
 	inset: 0;
-	background: rgba(8, 20, 28, .78);
-	-webkit-backdrop-filter: blur(4px);
-	backdrop-filter: blur(4px);
+	background: rgba(8, 20, 28, .82);
+	-webkit-backdrop-filter: blur(6px);
+	backdrop-filter: blur(6px);
 	cursor: pointer;
 }
 
@@ -644,10 +649,12 @@
 	flex-direction: row;
 	width: 100%;
 	height: 100%;
-	overflow: hidden;
+	overflow: visible;
 	background: #fff;
-	-webkit-animation: af-cs-modal-in .24s cubic-bezier(.22, 1, .36, 1) both;
-	animation: af-cs-modal-in .24s cubic-bezier(.22, 1, .36, 1) both;
+	border-radius: 20px;
+	box-shadow: 0 32px 80px rgba(0, 0, 0, .45);
+	-webkit-animation: af-cs-modal-in .28s cubic-bezier(.22, 1, .36, 1) both;
+	animation: af-cs-modal-in .28s cubic-bezier(.22, 1, .36, 1) both;
 }
 
 @-webkit-keyframes af-cs-modal-in {
@@ -659,35 +666,35 @@
 	to   { opacity: 1; }
 }
 
-/* Close button: top-right corner of the full-screen modal */
+/* Close button: floats just outside the top-right corner of the panel */
 .af-cs-modal__close {
 	position: absolute;
-	top: 16px;
-	right: 16px;
-	z-index: 100;
+	top: -16px;
+	right: -16px;
+	z-index: 200;
 	display: -webkit-inline-flex;
 	display: inline-flex;
 	-webkit-align-items: center;
 	align-items: center;
 	-webkit-justify-content: center;
 	justify-content: center;
-	width: 36px;
-	height: 36px;
-	border: 0;
+	width: 40px;
+	height: 40px;
+	border: 2.5px solid rgba(255, 255, 255, .25);
 	border-radius: 50%;
-	background: rgba(255, 255, 255, .95);
-	color: #183c2b;
+	background: #183c2b;
+	color: #fff;
 	cursor: pointer;
-	box-shadow: 0 2px 10px rgba(0, 0, 0, .28);
+	box-shadow: 0 4px 16px rgba(0, 0, 0, .4);
 	-webkit-transition: background-color .15s, -webkit-transform .15s;
 	transition: background-color .15s, transform .15s;
 }
 
 .af-cs-modal__close:hover,
 .af-cs-modal__close:focus {
-	background: #fff;
-	-webkit-transform: scale(1.1);
-	transform: scale(1.1);
+	background: #426747;
+	-webkit-transform: scale(1.12);
+	transform: scale(1.12);
 }
 
 /* Gallery column — dark brand background */
@@ -697,6 +704,7 @@
 	flex: 0 0 55%;
 	background: #0e1f14;
 	overflow: hidden;
+	border-radius: 20px 0 0 20px;
 }
 
 .af-cs-modal__gallery-track {
@@ -834,7 +842,9 @@
 	-webkit-flex: 1 1 auto;
 	flex: 1 1 auto;
 	overflow-y: auto;
+	overflow-x: hidden;
 	-webkit-overflow-scrolling: touch;
+	border-radius: 0 20px 20px 0;
 }
 
 /* Branded header strip at top of content */

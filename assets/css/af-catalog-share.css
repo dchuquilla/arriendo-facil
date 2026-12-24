@@ -589,11 +589,6 @@
 	z-index: 9999;
 	display: -webkit-flex;
 	display: flex;
-	-webkit-align-items: center;
-	align-items: center;
-	-webkit-justify-content: center;
-	justify-content: center;
-	padding: 16px;
 }
 
 .af-cs-modal[hidden] {
@@ -617,24 +612,20 @@
 	-webkit-flex-direction: row;
 	flex-direction: row;
 	width: 100%;
-	max-width: 1060px;
-	height: 88vh;
-	max-height: 760px;
-	border-radius: 20px;
+	height: 100%;
 	overflow: hidden;
 	background: #fff;
-	box-shadow: 0 32px 90px rgba(0, 0, 0, .4);
-	-webkit-animation: af-cs-modal-in .28s cubic-bezier(.22, 1, .36, 1) both;
-	animation: af-cs-modal-in .28s cubic-bezier(.22, 1, .36, 1) both;
+	-webkit-animation: af-cs-modal-in .24s cubic-bezier(.22, 1, .36, 1) both;
+	animation: af-cs-modal-in .24s cubic-bezier(.22, 1, .36, 1) both;
 }
 
 @-webkit-keyframes af-cs-modal-in {
-	from { opacity: 0; -webkit-transform: scale(.96) translateY(14px); }
-	to   { opacity: 1; -webkit-transform: scale(1) translateY(0); }
+	from { opacity: 0; }
+	to   { opacity: 1; }
 }
 @keyframes af-cs-modal-in {
-	from { opacity: 0; transform: scale(.96) translateY(14px); }
-	to   { opacity: 1; transform: scale(1) translateY(0); }
+	from { opacity: 0; }
+	to   { opacity: 1; }
 }
 
 /* Close button lives INSIDE the gallery so it floats over the photo */
@@ -671,9 +662,9 @@
 /* Gallery column — dark brand background */
 .af-cs-modal__gallery {
 	position: relative;
-	-webkit-flex: 0 0 46%;
-	flex: 0 0 46%;
-	background: linear-gradient(180deg, #0a2535 0%, #0f3d47 100%);
+	-webkit-flex: 0 0 55%;
+	flex: 0 0 55%;
+	background: #0a1e28;
 	overflow: hidden;
 }
 
@@ -700,7 +691,7 @@
 	flex: 0 0 100%;
 	width: 100%;
 	height: 100%;
-	object-fit: cover;
+	object-fit: contain;
 	scroll-snap-align: start;
 	display: block;
 }
@@ -1223,30 +1214,19 @@
 	}
 }
 
-@media (max-width: 860px) {
-	.af-cs-modal {
-		padding: 0;
-	}
-
+@media (max-width: 768px) {
 	.af-cs-modal__panel {
 		-webkit-flex-direction: column;
 		flex-direction: column;
-		max-width: 100%;
-		width: 100%;
-		height: 100%;
-		max-height: 100%;
-		border-radius: 0;
 	}
 
 	.af-cs-modal__gallery {
-		-webkit-flex: 0 0 52vw;
-		flex: 0 0 52vw;
-		max-height: 52vw;
-		min-height: 220px;
+		-webkit-flex: 0 0 48%;
+		flex: 0 0 48%;
 	}
 
 	.af-cs-modal__header {
-		padding: 16px 18px 14px;
+		padding: 14px 16px 12px;
 	}
 
 	.af-cs-modal__title {
@@ -1258,7 +1238,7 @@
 	}
 
 	.af-cs-modal__body {
-		padding: 16px 18px 20px;
+		padding: 14px 16px 20px;
 	}
 
 	.af-cs-modal__facts {

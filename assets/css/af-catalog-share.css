@@ -1206,31 +1206,171 @@
 
 /* ----------------------------------------------------------------- Print */
 
+@page {
+	size: A4 portrait;
+	margin: 12mm 10mm;
+}
+
 @media print {
+	body {
+		background: #fff !important;
+	}
+
+	/* ---- Force color rendering ---- */
+	.af-cs-page,
+	.af-cs-page * {
+		-webkit-print-color-adjust: exact !important;
+		print-color-adjust: exact !important;
+		color-adjust: exact !important;
+	}
+
+	/* ---- Hide interactive / screen-only elements ---- */
 	.af-cs-filters,
 	.af-cs-toolbar,
 	.af-cs-modal,
-	.af-cs-count {
+	.af-cs-count,
+	.af-cs-print,
+	.af-cs-card__footer .af-cs-btn--detail,
+	.af-cs-card__photo-count {
 		display: none !important;
 	}
 
+	/* ---- Page setup ---- */
+	.af-cs-page {
+		max-width: 100%;
+		padding: 0;
+		margin: 0;
+	}
+
+	/* ---- Hero: solid green band instead of gradient ---- */
 	.af-cs-hero {
-		background: none !important;
-		color: #000 !important;
-		padding: 0 0 16px;
-		border-bottom: 2px solid #000;
+		margin: 0 0 24pt;
+		padding: 20pt 24pt 18pt;
+		background: #426747 !important;
+		color: #fff !important;
+		border-radius: 0 !important;
 	}
 
-	.af-cs-hero__title {
-		color: #000 !important;
+	.af-cs-hero::before {
+		display: none;
 	}
 
+	.af-cs-hero__eyebrow {
+		background: rgba(255, 255, 255, .2) !important;
+		color: #fff !important;
+		-webkit-print-color-adjust: exact !important;
+		print-color-adjust: exact !important;
+	}
+
+	.af-cs-hero__title,
+	.af-cs-hero__subtitle {
+		color: #fff !important;
+	}
+
+	.af-cs-hero__contact a {
+		color: #fff !important;
+		border-bottom-color: rgba(255, 255, 255, .5) !important;
+	}
+
+	/* ---- Groups ---- */
+	.af-cs-group {
+		margin: 0 0 20pt;
+	}
+
+	.af-cs-group__title {
+		color: #1d3027 !important;
+	}
+
+	/* ---- Card grid: 2 columns for A4/Letter ---- */
+	.af-cs-grid {
+		display: grid !important;
+		grid-template-columns: 1fr 1fr !important;
+		gap: 12pt !important;
+	}
+
+	/* ---- Cards ---- */
 	.af-cs-card {
 		page-break-inside: avoid;
 		break-inside: avoid;
+		border: 1px solid #d3ddcc !important;
+		border-radius: 10pt !important;
+		box-shadow: none !important;
 		-webkit-transform: none !important;
 		transform: none !important;
-		box-shadow: none !important;
+		overflow: hidden;
+	}
+
+	.af-cs-card__media {
+		height: 130pt;
+	}
+
+	.af-cs-card__thumb {
+		-webkit-transform: none !important;
+		transform: none !important;
+	}
+
+	/* ---- Badge: force green background ---- */
+	.af-cs-card__badge {
+		color: #fff !important;
+		border-radius: 999px !important;
+	}
+
+	.af-cs-card__badge--available {
+		background: #426747 !important;
+	}
+
+	.af-cs-card__badge--rented {
+		background: #183c2b !important;
+	}
+
+	.af-cs-card__badge--maintenance {
+		background: #9a6128 !important;
+	}
+
+	/* ---- Card body text ---- */
+	.af-cs-card__type {
+		color: #426747 !important;
+	}
+
+	.af-cs-card__title {
+		color: #1d3027 !important;
+		font-size: 11pt !important;
+	}
+
+	.af-cs-card__address {
+		color: #526356 !important;
+		font-size: 9pt !important;
+	}
+
+	/* ---- Spec chips ---- */
+	.af-cs-card__specs li {
+		background: #e5ecdd !important;
+		border-color: #d3ddcc !important;
+		color: #183c2b !important;
+		font-size: 8pt !important;
+		padding: 2pt 7pt !important;
+	}
+
+	/* ---- Footer ---- */
+	.af-cs-card__footer {
+		border-top-color: #d3ddcc !important;
+	}
+
+	.af-cs-card__price strong {
+		color: #1d3027 !important;
+		font-size: 13pt !important;
+	}
+
+	.af-cs-card__price small {
+		color: #526356 !important;
+	}
+
+	/* ---- All text: no blue links ---- */
+	.af-cs-page a,
+	.af-cs-page a:link,
+	.af-cs-page a:visited {
+		color: inherit !important;
+		text-decoration: none !important;
 	}
 }
 

@@ -275,10 +275,28 @@
 			} );
 		}
 
+		var leafletMap = null;
+
+		function loadLeaflet( cb ) {
+			if ( window.L ) { cb(); return; }
+
+			var css = document.createElement( 'link' );
+			css.rel = 'stylesheet';
+			css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+			document.head.appendChild( css );
+
+			var js = document.createElement( 'script' );
+			js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+			js.onload = cb;
+			js.onerror = cb;
+			document.head.appendChild( js );
+		}
+
 		function buildMap( address ) {
-			var wrap     = modal.querySelector( '[data-af-cs-modal-map-wrap]' );
-			var link     = modal.querySelector( '[data-af-cs-modal-map-link]' );
-			var addrText = modal.querySelector( '[data-af-cs-modal-map-addr]' );
+			var wrap      = modal.querySelector( '[data-af-cs-modal-map-wrap]' );
+			var container = modal.querySelector( '[data-af-cs-modal-map-container]' );
+			var loading   = modal.querySelector( '[data-af-cs-modal-map-loading]' );
+			var link      = modal.querySelector( '[data-af-cs-modal-map-link]' );
 
 			if ( ! wrap ) { return; }
 
@@ -289,12 +307,82 @@
 
 			wrap.hidden = false;
 
-			if ( addrText ) {
-				addrText.textContent = address;
-			}
 			if ( link ) {
 				link.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent( address );
 			}
+
+			/* Destroy previous Leaflet instance so the container can be reused */
+			if ( leafletMap ) {
+				try { leafletMap.remove(); } catch ( e ) { /* ignore */ }
+				leafletMap = null;
+			}
+			if ( container ) {
+				container.innerHTML = '';
+				if ( loading ) {
+					loading = loading.cloneNode( true );
+					container.appendChild( loading );
+				}
+			}
+
+			loadLeaflet( function () {
+				if ( ! window.L || ! container ) { return; }
+
+				/* Nominatim geocoding — free, no API key */
+				var url = 'https://nominatim.openstreetmap.org/search?q='
+					+ encodeURIComponent( address )
+					+ '&format=json&limit=1&accept-language=es';
+
+				var xhr = new XMLHttpRequest();
+				xhr.open( 'GET', url, true );
+				xhr.setRequestHeader( 'Accept', 'application/json' );
+				xhr.onload = function () {
+					if ( xhr.status !== 200 ) { return; }
+					try {
+						var results = JSON.parse( xhr.responseText );
+						if ( ! results || ! results[0] ) { return; }
+
+						var lat = parseFloat( results[0].lat );
+						var lon = parseFloat( results[0].lon );
+
+						/* Clear loading spinner and render map */
+						container.innerHTML = '';
+
+						leafletMap = L.map( container, {
+							center: [ lat, lon ],
+							zoom: 15,
+							scrollWheelZoom: false,
+							attributionControl: true,
+							zoomControl: true,
+						} );
+
+						L.tileLayer( 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+							attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+							maxZoom: 19,
+						} ).addTo( leafletMap );
+
+						/* Custom teal marker matching brand colors */
+						var icon = L.divIcon( {
+							html: '<svg width="30" height="38" viewBox="0 0 30 38" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 0C6.716 0 0 6.716 0 15c0 11.25 15 23 15 23S30 26.25 30 15C30 6.716 23.284 0 15 0z" fill="#164a55"/><circle cx="15" cy="15" r="6" fill="#fff"/></svg>',
+							className: 'af-cs-leaflet-marker',
+							iconSize: [ 30, 38 ],
+							iconAnchor: [ 15, 38 ],
+							popupAnchor: [ 0, -38 ],
+						} );
+
+						L.marker( [ lat, lon ], { icon: icon } )
+							.addTo( leafletMap )
+							.bindPopup( '<strong>' + address + '</strong>' );
+
+						/* Force a resize after the modal finishes its display transition */
+						setTimeout( function () {
+							if ( leafletMap ) { leafletMap.invalidateSize(); }
+						}, 100 );
+
+					} catch ( err ) { /* geocoding failed — leave loading state */ }
+				};
+				xhr.onerror = function () { /* silent fail */ };
+				xhr.send();
+			} );
 		}
 	}
 

@@ -628,26 +628,26 @@
 	to   { opacity: 1; }
 }
 
-/* Close button lives INSIDE the gallery so it floats over the photo */
+/* Close button: top-right corner of the full-screen modal */
 .af-cs-modal__close {
 	position: absolute;
-	top: 12px;
-	right: 12px;
-	z-index: 20;
+	top: 16px;
+	right: 16px;
+	z-index: 100;
 	display: -webkit-inline-flex;
 	display: inline-flex;
 	-webkit-align-items: center;
 	align-items: center;
 	-webkit-justify-content: center;
 	justify-content: center;
-	width: 34px;
-	height: 34px;
+	width: 36px;
+	height: 36px;
 	border: 0;
 	border-radius: 50%;
-	background: rgba(255, 255, 255, .92);
+	background: rgba(255, 255, 255, .95);
 	color: #0f3d47;
 	cursor: pointer;
-	box-shadow: 0 2px 8px rgba(0, 0, 0, .22);
+	box-shadow: 0 2px 10px rgba(0, 0, 0, .28);
 	-webkit-transition: background-color .15s, -webkit-transform .15s;
 	transition: background-color .15s, transform .15s;
 }
@@ -1037,7 +1037,7 @@
 	color: #145742;
 }
 
-/* Map placeholder */
+/* Map (Leaflet) */
 .af-cs-modal__map-section {
 	margin: 0 0 18px;
 }
@@ -1046,46 +1046,57 @@
 	display: none;
 }
 
-.af-cs-modal__map-card {
+.af-cs-modal__map-container {
 	position: relative;
-	height: 140px;
+	height: 220px;
 	border-radius: 12px;
 	overflow: hidden;
 	margin-bottom: 10px;
-	background: linear-gradient(135deg, #0f3d47 0%, #164a55 50%, #1a6672 100%);
+	background: #e8eeec;
+}
+
+/* Loading spinner shown while Leaflet + geocoding load */
+.af-cs-modal__map-loading {
+	position: absolute;
+	inset: 0;
 	display: -webkit-flex;
 	display: flex;
-	-webkit-flex-direction: column;
-	flex-direction: column;
 	-webkit-align-items: center;
 	align-items: center;
 	-webkit-justify-content: center;
 	justify-content: center;
-	gap: 8px;
-	text-align: center;
+	background: #e8eeec;
 }
 
-.af-cs-modal__map-bg {
-	position: absolute;
-	inset: 0;
-	opacity: .5;
+.af-cs-modal__map-spinner {
+	width: 28px;
+	height: 28px;
+	border: 3px solid #c5d8d3;
+	border-top-color: #164a55;
+	border-radius: 50%;
+	-webkit-animation: af-cs-spin .7s linear infinite;
+	animation: af-cs-spin .7s linear infinite;
 }
 
-.af-cs-modal__map-pin {
-	position: relative;
-	z-index: 1;
-	filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .4));
+@-webkit-keyframes af-cs-spin {
+	to { -webkit-transform: rotate(360deg); }
+}
+@keyframes af-cs-spin {
+	to { transform: rotate(360deg); }
 }
 
-.af-cs-modal__map-addr-text {
-	position: relative;
-	z-index: 1;
-	margin: 0;
-	font-size: 13px;
-	font-weight: 600;
-	color: rgba(255, 255, 255, .9);
-	max-width: 90%;
-	overflow-wrap: anywhere;
+/* Leaflet container inside our div */
+.af-cs-modal__map-container .leaflet-container {
+	width: 100%;
+	height: 100%;
+	border-radius: 12px;
+	font-family: inherit;
+}
+
+/* Custom marker — no extra CSS needed (uses divIcon inline SVG) */
+.af-cs-leaflet-marker {
+	background: none;
+	border: none;
 }
 
 .af-cs-btn--map-full {

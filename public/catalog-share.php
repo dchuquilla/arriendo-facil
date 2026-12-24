@@ -471,10 +471,11 @@ get_header();
 		<div class="af-cs-modal__overlay" data-af-cs-modal-close></div>
 		<div class="af-cs-modal__panel">
 
+			<button type="button" class="af-cs-modal__close" data-af-cs-modal-close aria-label="<?php esc_attr_e( 'Cerrar', 'arriendo-facil' ); ?>">
+				<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+			</button>
+
 			<div class="af-cs-modal__gallery" data-af-cs-modal-gallery>
-				<button type="button" class="af-cs-modal__close" data-af-cs-modal-close aria-label="<?php esc_attr_e( 'Cerrar', 'arriendo-facil' ); ?>">
-					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-				</button>
 				<div class="af-cs-modal__gallery-track" data-af-cs-modal-track></div>
 				<button type="button" class="af-cs-modal__gallery-nav af-cs-modal__gallery-nav--prev" data-af-cs-modal-prev aria-label="<?php esc_attr_e( 'Foto anterior', 'arriendo-facil' ); ?>">
 					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15,18 9,12 15,6"/></svg>
@@ -516,14 +517,10 @@ get_header();
 
 				<div class="af-cs-modal__map-section" data-af-cs-modal-map-wrap>
 					<h3 class="af-cs-modal__section-title"><?php esc_html_e( 'Ubicación', 'arriendo-facil' ); ?></h3>
-					<div class="af-cs-modal__map-card">
-						<div class="af-cs-modal__map-bg" aria-hidden="true">
-							<svg class="af-cs-modal__map-grid" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="af-map-grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="1"/></pattern></defs><rect width="100%" height="100%" fill="url(#af-map-grid)"/></svg>
+					<div class="af-cs-modal__map-container" data-af-cs-modal-map-container>
+						<div class="af-cs-modal__map-loading" data-af-cs-modal-map-loading aria-label="<?php esc_attr_e( 'Cargando mapa…', 'arriendo-facil' ); ?>">
+							<span class="af-cs-modal__map-spinner"></span>
 						</div>
-						<div class="af-cs-modal__map-pin" aria-hidden="true">
-							<svg width="36" height="44" viewBox="0 0 36 44" fill="none"><path d="M18 0C8.059 0 0 8.059 0 18c0 13.5 18 26 18 26S36 31.5 36 18C36 8.059 27.941 0 18 0z" fill="#164a55"/><circle cx="18" cy="18" r="8" fill="#fff"/></svg>
-						</div>
-						<p class="af-cs-modal__map-addr-text" data-af-cs-modal-map-addr></p>
 					</div>
 					<a class="af-cs-btn af-cs-btn--map-full" data-af-cs-modal-map-link href="#" target="_blank" rel="noopener noreferrer">
 						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>

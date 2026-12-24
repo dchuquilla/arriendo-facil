@@ -1,5 +1,5 @@
 /**
- * Public shared catalog interactions: flip cards and client-side filters.
+ * Public shared catalog interactions: modal detail panel and client-side filters.
  */
 ( function () {
 	'use strict';
@@ -10,30 +10,293 @@
 		return typeof i18n[ key ] === 'string' && i18n[ key ] ? i18n[ key ] : fallback;
 	}
 
-	/* -------------------------------------------------------------- Flip */
+	function esc( str ) {
+		var d = document.createElement( 'div' );
+		d.textContent = str || '';
+		return d.innerHTML;
+	}
 
-	function initFlip( root ) {
-		var cards = root.querySelectorAll( '[data-af-cs-card]' );
+	/* -------------------------------------------------------------- Modal */
 
-		Array.prototype.forEach.call( cards, function ( card ) {
-			var toggles = card.querySelectorAll( '[data-af-cs-flip]' );
+	function initModal( root ) {
+		var modal   = document.getElementById( 'af-cs-modal' );
+		var track   = modal && modal.querySelector( '[data-af-cs-modal-track]' );
+		var prevBtn = modal && modal.querySelector( '[data-af-cs-modal-prev]' );
+		var nextBtn = modal && modal.querySelector( '[data-af-cs-modal-next]' );
+		var dotsWrap = modal && modal.querySelector( '[data-af-cs-modal-dots]' );
+		var counter = modal && modal.querySelector( '[data-af-cs-modal-counter]' );
 
-			Array.prototype.forEach.call( toggles, function ( toggle ) {
-				toggle.addEventListener( 'click', function () {
-					var flipped = card.classList.toggle( 'is-flipped' );
+		if ( ! modal || ! track ) {
+			return;
+		}
 
-					Array.prototype.forEach.call( card.querySelectorAll( '[data-af-cs-flip-text]' ), function ( el ) {
-						el.textContent = flipped
-							? label( 'backLabel', 'Volver' )
-							: label( 'flipLabel', 'Ver más detalles' );
-					} );
+		var photos = [];
+		var photoIndex = 0;
 
-					Array.prototype.forEach.call( card.querySelectorAll( '[data-af-cs-flip]' ), function ( btn ) {
-						btn.setAttribute( 'aria-expanded', flipped ? 'true' : 'false' );
-					} );
+		/* Gallery helpers */
+		function totalPhotos() { return track.children.length; }
+
+		function goTo( index ) {
+			var n = totalPhotos();
+			if ( n < 1 ) { return; }
+			photoIndex = ( index + n ) % n;
+			var cw = track.clientWidth || track.offsetWidth;
+			if ( cw ) {
+				if ( 'scrollBehavior' in document.documentElement.style ) {
+					track.scrollTo( { left: photoIndex * cw, behavior: 'smooth' } );
+				} else {
+					track.scrollLeft = photoIndex * cw;
+				}
+			}
+			updateDots();
+		}
+
+		function updateDots() {
+			var n = totalPhotos();
+			if ( counter ) {
+				counter.textContent = n > 1 ? ( photoIndex + 1 ) + ' / ' + n : '';
+			}
+			if ( dotsWrap ) {
+				Array.prototype.forEach.call( dotsWrap.children, function ( dot, i ) {
+					dot.classList.toggle( 'is-active', i === photoIndex );
 				} );
+			}
+		}
+
+		function buildGallery( photoList ) {
+			photos = photoList || [];
+			track.innerHTML = '';
+			if ( dotsWrap ) { dotsWrap.innerHTML = ''; }
+
+			photos.forEach( function ( url, i ) {
+				var img = document.createElement( 'img' );
+				img.src = url;
+				img.alt = '';
+				img.loading = i === 0 ? 'eager' : 'lazy';
+				track.appendChild( img );
+
+				if ( dotsWrap ) {
+					var dot = document.createElement( 'span' );
+					dot.className = 'af-cs-modal__gallery-dot' + ( i === 0 ? ' is-active' : '' );
+					dotsWrap.appendChild( dot );
+				}
+			} );
+
+			photoIndex = 0;
+			var multiple = photos.length > 1;
+			if ( prevBtn ) { prevBtn.hidden = ! multiple; }
+			if ( nextBtn ) { nextBtn.hidden = ! multiple; }
+			if ( counter ) { counter.textContent = multiple ? '1 / ' + photos.length : ''; }
+		}
+
+		if ( prevBtn ) {
+			prevBtn.addEventListener( 'click', function () { goTo( photoIndex - 1 ); } );
+		}
+		if ( nextBtn ) {
+			nextBtn.addEventListener( 'click', function () { goTo( photoIndex + 1 ); } );
+		}
+
+		track.addEventListener( 'scroll', function () {
+			var cw = track.clientWidth || track.offsetWidth;
+			if ( ! cw ) { return; }
+			photoIndex = Math.round( track.scrollLeft / cw );
+			updateDots();
+		}, { passive: true } );
+
+		/* Keyboard left/right when modal is open */
+		document.addEventListener( 'keydown', function ( e ) {
+			if ( modal.hidden ) { return; }
+			if ( e.key === 'ArrowLeft'  || e.keyCode === 37 ) { goTo( photoIndex - 1 ); }
+			if ( e.key === 'ArrowRight' || e.keyCode === 39 ) { goTo( photoIndex + 1 ); }
+			if ( e.key === 'Escape'     || e.keyCode === 27 ) { closeModal(); }
+		} );
+
+		/* Touch swipe on gallery */
+		var touchStartX = null;
+		track.addEventListener( 'touchstart', function ( e ) {
+			touchStartX = e.touches[0].clientX;
+		}, { passive: true } );
+		track.addEventListener( 'touchend', function ( e ) {
+			if ( touchStartX === null ) { return; }
+			var delta = touchStartX - e.changedTouches[0].clientX;
+			if ( Math.abs( delta ) > 40 ) { goTo( photoIndex + ( delta > 0 ? 1 : -1 ) ); }
+			touchStartX = null;
+		}, { passive: true } );
+
+		/* Open */
+		function openModal( data ) {
+			/* Gallery */
+			buildGallery( data.photos || [] );
+
+			/* Type / title / address */
+			setText( '[data-af-cs-modal-type]',    data.type || '' );
+			setText( '[data-af-cs-modal-title]',   data.title || '' );
+			setText( '[data-af-cs-modal-address]', data.address || '' );
+
+			/* Badge */
+			var badge = modal.querySelector( '[data-af-cs-modal-status]' );
+			if ( badge ) {
+				badge.textContent = data.status_lbl || '';
+				badge.className = 'af-cs-modal__badge af-cs-modal__badge--' + ( data.status || 'available' );
+			}
+
+			/* Price */
+			var priceEl = modal.querySelector( '[data-af-cs-modal-price]' );
+			if ( priceEl ) {
+				if ( data.price ) {
+					priceEl.innerHTML = '<strong>$' + esc( data.price ) + '</strong>&nbsp;<small>' + label( 'perMonth', '/ mes' ) + '</small>';
+				} else {
+					priceEl.innerHTML = '<span style="font-size:16px;color:#647579">' + label( 'askPrice', 'A consultar' ) + '</span>';
+				}
+			}
+
+			/* Specs */
+			buildSpecs( data );
+
+			/* Description */
+			var descEl = modal.querySelector( '[data-af-cs-modal-description]' );
+			if ( descEl ) {
+				descEl.textContent = data.excerpt || '';
+			}
+
+			/* Facts */
+			buildFacts( data.facts || {} );
+
+			/* Amenities */
+			buildChips( '[data-af-cs-modal-amenities-wrap]', '[data-af-cs-modal-amenities]', data.amenities || [] );
+
+			/* Utilities */
+			buildChips( '[data-af-cs-modal-utilities-wrap]', '[data-af-cs-modal-utilities]', data.utilities || [] );
+
+			/* Map */
+			buildMap( data.address || '' );
+
+			/* WhatsApp */
+			var waBtn = modal.querySelector( '[data-af-cs-modal-whatsapp]' );
+			if ( waBtn ) {
+				if ( data.whatsapp ) {
+					waBtn.href = data.whatsapp;
+					waBtn.hidden = false;
+				} else {
+					waBtn.hidden = true;
+				}
+			}
+
+			/* Show */
+			modal.hidden = false;
+			document.body.style.overflow = 'hidden';
+
+			/* Focus close button */
+			var closeBtn = modal.querySelector( '[data-af-cs-modal-close]' );
+			if ( closeBtn && closeBtn.tagName === 'BUTTON' ) {
+				closeBtn.focus();
+			}
+		}
+
+		function closeModal() {
+			modal.hidden = true;
+			document.body.style.overflow = '';
+			/* Clear iframe src to stop map tile loading */
+			var iframe = modal.querySelector( '[data-af-cs-modal-map-iframe]' );
+			if ( iframe ) { iframe.src = ''; }
+		}
+
+		/* Close on overlay or close button */
+		Array.prototype.forEach.call( modal.querySelectorAll( '[data-af-cs-modal-close]' ), function ( el ) {
+			el.addEventListener( 'click', closeModal );
+		} );
+
+		/* Open on card "Ver detalles" */
+		Array.prototype.forEach.call( root.querySelectorAll( '[data-af-cs-open]' ), function ( btn ) {
+			btn.addEventListener( 'click', function () {
+				var card = btn.closest( '[data-af-cs-detail]' );
+				if ( ! card ) { return; }
+				try {
+					var data = JSON.parse( card.getAttribute( 'data-af-cs-detail' ) || '{}' );
+					openModal( data );
+				} catch ( err ) { /* ignore bad JSON */ }
 			} );
 		} );
+
+		/* Helpers */
+		function setText( selector, value ) {
+			var el = modal.querySelector( selector );
+			if ( el ) { el.textContent = value; }
+		}
+
+		function buildSpecs( data ) {
+			var list = modal.querySelector( '[data-af-cs-modal-specs]' );
+			if ( ! list ) { return; }
+			list.innerHTML = '';
+
+			var specs = [];
+			if ( data.bedrooms  ) { specs.push( { n: data.bedrooms,  unit: label( 'bedrooms',  'Dorms.' ) } ); }
+			if ( data.bathrooms ) { specs.push( { n: data.bathrooms, unit: label( 'bathrooms', 'Baños'  ) } ); }
+			if ( data.square_meters > 0 ) {
+				specs.push( { n: parseFloat( data.square_meters ).toLocaleString( undefined, { maximumFractionDigits: 0 } ), unit: 'm²' } );
+			}
+			if ( data.parking > 0 ) { specs.push( { n: data.parking, unit: label( 'parking', 'Parq.' ) } ); }
+
+			specs.forEach( function ( s ) {
+				var li = document.createElement( 'li' );
+				li.innerHTML = '<strong>' + esc( String( s.n ) ) + '</strong>&nbsp;<span>' + esc( s.unit ) + '</span>';
+				list.appendChild( li );
+			} );
+		}
+
+		function buildFacts( facts ) {
+			var dl = modal.querySelector( '[data-af-cs-modal-facts]' );
+			if ( ! dl ) { return; }
+			dl.innerHTML = '';
+			var keys = Object.keys( facts || {} );
+			keys.forEach( function ( k ) {
+				if ( ! facts[k] ) { return; }
+				var div = document.createElement( 'div' );
+				div.className = 'af-cs-modal__fact';
+				div.innerHTML = '<dt>' + esc( k ) + '</dt><dd>' + esc( String( facts[k] ) ) + '</dd>';
+				dl.appendChild( div );
+			} );
+		}
+
+		function buildChips( wrapSelector, listSelector, items ) {
+			var wrap = modal.querySelector( wrapSelector );
+			var list = modal.querySelector( listSelector );
+			if ( ! wrap || ! list ) { return; }
+			list.innerHTML = '';
+			if ( ! items || ! items.length ) {
+				wrap.hidden = true;
+				return;
+			}
+			wrap.hidden = false;
+			items.forEach( function ( item ) {
+				var li = document.createElement( 'li' );
+				li.textContent = item;
+				list.appendChild( li );
+			} );
+		}
+
+		function buildMap( address ) {
+			var wrap   = modal.querySelector( '[data-af-cs-modal-map-wrap]' );
+			var iframe = modal.querySelector( '[data-af-cs-modal-map-iframe]' );
+			var link   = modal.querySelector( '[data-af-cs-modal-map-link]' );
+
+			if ( ! wrap ) { return; }
+
+			if ( ! address ) {
+				wrap.hidden = true;
+				return;
+			}
+
+			wrap.hidden = false;
+
+			var encoded = encodeURIComponent( address );
+			if ( iframe ) {
+				iframe.src = 'https://maps.google.com/maps?q=' + encoded + '&output=embed&z=15';
+			}
+			if ( link ) {
+				link.href = 'https://www.google.com/maps/search/?api=1&query=' + encoded;
+			}
+		}
 	}
 
 	/* ------------------------------------------------------------ Filter */
@@ -115,7 +378,6 @@
 					}
 				);
 
-				// Hide the whole section, heading included, when nothing inside it matches.
 				group.hidden = shownInGroup === 0;
 
 				var badge = group.querySelector( '[data-af-cs-group-count]' );
@@ -149,226 +411,6 @@
 		apply();
 	}
 
-	/* ------------------------------------------------------------ Sizing */
-
-	/*
-	 * A flip card keeps both faces out of the flow, so nothing knows how tall
-	 * the details side really is. Rather than let it scroll inside a fixed
-	 * card, the tallest face is measured once and applied as a min-height:
-	 * the grid then stretches every card in the row to the same height and
-	 * the row never changes when a card is flipped.
-	 */
-	function initSizing( root ) {
-		var cards = root.querySelectorAll( '[data-af-cs-card]' );
-
-		if ( ! cards.length ) {
-			return;
-		}
-
-		/*
-		 * The description is clamped, so the button that unfolds it only makes
-		 * sense while there is something hidden behind the clamp.
-		 */
-		function refreshClamp( card ) {
-			var excerpt = card.querySelector( '[data-af-cs-excerpt]' );
-			var more = card.querySelector( '[data-af-cs-more]' );
-
-			if ( ! excerpt || ! more ) {
-				return;
-			}
-
-			if ( excerpt.classList.contains( 'is-expanded' ) ) {
-				more.hidden = false;
-				return;
-			}
-
-			more.hidden = excerpt.scrollHeight <= excerpt.clientHeight + 1;
-		}
-
-		function measure( card ) {
-			var front = card.querySelector( '.af-cs-card__face--front' );
-			var back = card.querySelector( '.af-cs-card__face--back' );
-
-			[ front, back ].forEach( function ( face ) {
-				if ( face ) {
-					face.style.position = 'static';
-				}
-			} );
-
-			// One read pass, so the batch of writes above costs a single reflow.
-			var needed = Math.max(
-				front ? front.offsetHeight : 0,
-				back ? back.offsetHeight : 0
-			);
-
-			[ front, back ].forEach( function ( face ) {
-				if ( face ) {
-					face.style.position = '';
-				}
-			} );
-
-			if ( needed > 0 ) {
-				card.style.minHeight = needed + 'px';
-			}
-
-			refreshClamp( card );
-		}
-
-		function sizeAll() {
-			var visible = [];
-
-			Array.prototype.forEach.call( cards, function ( card ) {
-				if ( ! card.hidden ) {
-					visible.push( card );
-				}
-			} );
-
-			visible.forEach( function ( card ) {
-				[ '.af-cs-card__face--front', '.af-cs-card__face--back' ].forEach( function ( selector ) {
-					var face = card.querySelector( selector );
-
-					if ( face ) {
-						face.style.position = 'static';
-					}
-				} );
-			} );
-
-			visible.forEach( measure );
-		}
-
-		function initExpanders() {
-			Array.prototype.forEach.call( cards, function ( card ) {
-				bindExpander(
-					card,
-					'[data-af-cs-more]',
-					'[data-af-cs-excerpt]',
-					'[data-af-cs-more-text]',
-					'moreLabel', 'Leer más',
-					'lessLabel', 'Mostrar menos',
-					true
-				);
-				bindExpander(
-					card,
-					'[data-af-cs-more-chips]',
-					'[data-af-cs-chips-rest]',
-					'[data-af-cs-more-chips-text]',
-					'chipsMoreLabel', '',
-					'chipsLessLabel', 'Mostrar menos',
-					false
-				);
-			} );
-		}
-
-		/*
-		 * Both expanders share the same contract: reveal something the card
-		 * was hiding, then let the card grow to fit it instead of scrolling.
-		 * An empty fallback means the server already wrote a better label
-		 * (the chip count, for instance) and it is left alone.
-		 */
-		function bindExpander( card, buttonSelector, targetSelector, textSelector, openKey, openFallback, closeKey, closeFallback, isClass ) {
-			var button = card.querySelector( buttonSelector );
-			var target = card.querySelector( targetSelector );
-
-			if ( ! button || ! target ) {
-				return;
-			}
-
-			var text = button.querySelector( textSelector );
-
-			// The server label wins when no translated one exists (chip count).
-			var original = text ? text.textContent : '';
-
-			button.addEventListener( 'click', function () {
-				var expanded;
-
-				if ( isClass ) {
-					expanded = target.classList.toggle( 'is-expanded' );
-				} else {
-					expanded = target.hasAttribute( 'hidden' );
-
-					if ( expanded ) {
-						target.removeAttribute( 'hidden' );
-					} else {
-						target.setAttribute( 'hidden', 'hidden' );
-					}
-				}
-
-				button.setAttribute( 'aria-expanded', expanded ? 'true' : 'false' );
-
-				if ( text ) {
-					// Expanded means the panel is open, so the label offers to close it.
-					text.textContent = expanded
-						? label( closeKey, closeFallback )
-						: label( openKey, openFallback ) || original;
-				}
-
-				measure( card );
-			} );
-		}
-
-		sizeAll();
-		initExpanders();
-
-		// Web fonts and images can still be settling on DOMContentLoaded.
-		window.addEventListener( 'load', sizeAll );
-
-		var timer = null;
-
-		window.addEventListener( 'resize', function () {
-			if ( timer ) {
-				clearTimeout( timer );
-			}
-
-			timer = setTimeout( sizeAll, 150 );
-		} );
-	}
-
-	/* ---------------------------------------------------------- Carousel */
-
-	function initCarousels( root ) {
-		Array.prototype.forEach.call( root.querySelectorAll( '[data-af-cs-carousel]' ), function ( carousel ) {
-			var track = carousel.querySelector( '[data-af-cs-track]' );
-			var dots = carousel.querySelectorAll( '.af-cs-carousel__dot' );
-			var total = track ? track.children.length : 0;
-
-			if ( ! track || total < 2 ) {
-				return;
-			}
-
-			function current() {
-				return Math.round( track.scrollLeft / Math.max( 1, track.clientWidth ) );
-			}
-
-			function go( index ) {
-				var cw = track.clientWidth;
-				if ( ! cw ) { return; }
-				var next = ( index + total ) % total;
-				var target = next * cw;
-				if ( 'scrollBehavior' in document.documentElement.style ) {
-					track.scrollTo( { left: target, behavior: 'smooth' } );
-				} else {
-					track.scrollLeft = target;
-				}
-			}
-
-			carousel.querySelector( '[data-af-cs-prev]' ).addEventListener( 'click', function ( e ) {
-				e.stopPropagation();
-				go( current() - 1 );
-			} );
-			carousel.querySelector( '[data-af-cs-next]' ).addEventListener( 'click', function ( e ) {
-				e.stopPropagation();
-				go( current() + 1 );
-			} );
-
-			track.addEventListener( 'scroll', function () {
-				var idx = current();
-				Array.prototype.forEach.call( dots, function ( dot, i ) {
-					dot.classList.toggle( 'is-active', i === idx );
-				} );
-			}, { passive: true } );
-		} );
-	}
-
 	/* -------------------------------------------------------------- Boot */
 
 	function boot() {
@@ -378,9 +420,7 @@
 			return;
 		}
 
-		initFlip( root );
-		initCarousels( root );
-		initSizing( root );
+		initModal( root );
 		initFilters( root );
 
 		var print = root.querySelector( '.af-cs-print' );

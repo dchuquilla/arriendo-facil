@@ -340,16 +340,31 @@ get_header();
 							$af_facts[ __( 'Conservación', 'arriendo-facil' ) ] = $af_card['condition'];
 						}
 
-						/*
-						 * Amenities and utilities are the other unbounded
-						 * input: a building can list twenty. The first few
-						 * carry the decision and the rest stay one click
-						 * away, so a full listing never stretches the card.
-						 */
-						$af_amenities       = array_slice( (array) $af_card['amenities'], 0, 6 );
-						$af_amenities_extra = array_slice( (array) $af_card['amenities'], 6 );
-						$af_utilities       = array_slice( (array) $af_card['utilities'], 0, 4 );
-						$af_utilities_extra = array_slice( (array) $af_card['utilities'], 4 );
+						$af_photos = ! empty( $af_card['photos'] ) ? (array) $af_card['photos'] : ( $af_card['thumb'] ? array( $af_card['thumb'] ) : array() );
+
+						/* All modal data encoded once here, read by JS on "Ver detalles" click. */
+						$af_modal_data = array(
+							'title'         => $af_card['title'],
+							'type'          => $af_card['type'],
+							'status'        => $af_card['status'],
+							'status_lbl'    => $af_card['status_lbl'],
+							'price'         => $af_card['monthly_rent'] > 0 ? number_format_i18n( $af_card['monthly_rent'], 2 ) : '',
+							'address'       => $af_card['address'],
+							'photos'        => $af_photos,
+							'excerpt'       => $af_card['excerpt'],
+							'bedrooms'      => $af_card['bedrooms'],
+							'bathrooms'     => $af_card['bathrooms'],
+							'square_meters' => $af_card['square_meters'],
+							'parking'       => $af_card['parking'],
+							'floor'         => $af_card['floor'],
+							'year_built'    => $af_card['year_built'],
+							'furnished'     => $af_card['furnished'],
+							'condition'     => $af_card['condition'],
+							'amenities'     => array_values( (array) $af_card['amenities'] ),
+							'utilities'     => array_values( (array) $af_card['utilities'] ),
+							'whatsapp'      => $af_ws_message,
+							'facts'         => $af_facts,
+						);
 						?>
 						<article
 							class="af-cs-card"
@@ -358,248 +373,90 @@ get_header();
 							data-af-cs-status="<?php echo esc_attr( $af_card['status_lbl'] ); ?>"
 							data-af-cs-type="<?php echo esc_attr( $af_card['type'] ); ?>"
 							data-af-cs-beds="<?php echo esc_attr( (int) $af_card['bedrooms'] ); ?>"
+							data-af-cs-detail="<?php echo esc_attr( wp_json_encode( $af_modal_data ) ); ?>"
 						>
-							<div class="af-cs-card__inner">
-								<div class="af-cs-card__face af-cs-card__face--front">
-									<div class="af-cs-card__media">
-										<?php
-										$af_photos = ! empty( $af_card['photos'] ) ? (array) $af_card['photos'] : ( $af_card['thumb'] ? array( $af_card['thumb'] ) : array() );
-										?>
-										<?php if ( $af_photos ) : ?>
-											<div class="af-cs-carousel" data-af-cs-carousel>
-												<div class="af-cs-carousel__track" data-af-cs-track>
-													<?php foreach ( $af_photos as $af_i => $af_photo ) : ?>
-														<img
-															class="af-cs-carousel__slide"
-															src="<?php echo esc_url( $af_photo ); ?>"
-															alt="<?php echo esc_attr( sprintf( '%1$s (%2$d/%3$d)', $af_card['title'], $af_i + 1, count( $af_photos ) ) ); ?>"
-															loading="lazy"
-														/>
-													<?php endforeach; ?>
-												</div>
-												<?php if ( count( $af_photos ) > 1 ) : ?>
-													<button type="button" class="af-cs-carousel__nav af-cs-carousel__nav--prev" data-af-cs-prev aria-label="<?php esc_attr_e( 'Foto anterior', 'arriendo-facil' ); ?>">&#8249;</button>
-													<button type="button" class="af-cs-carousel__nav af-cs-carousel__nav--next" data-af-cs-next aria-label="<?php esc_attr_e( 'Foto siguiente', 'arriendo-facil' ); ?>">&#8250;</button>
-													<span class="af-cs-carousel__dots" data-af-cs-dots aria-hidden="true">
-														<?php foreach ( $af_photos as $af_i => $af_photo ) : ?>
-															<span class="af-cs-carousel__dot<?php echo 0 === $af_i ? ' is-active' : ''; ?>"></span>
-														<?php endforeach; ?>
-													</span>
-												<?php endif; ?>
-											</div>
-										<?php else : ?>
-											<span class="af-cs-card__placeholder" aria-hidden="true">🏠</span>
-										<?php endif; ?>
-										<span class="af-cs-card__badge af-cs-card__badge--<?php echo esc_attr( $af_card['status'] ); ?>">
-											<?php echo esc_html( $af_card['status_lbl'] ); ?>
+							<div class="af-cs-card__media">
+								<?php if ( $af_photos ) : ?>
+									<img
+										class="af-cs-card__thumb"
+										src="<?php echo esc_url( $af_photos[0] ); ?>"
+										alt="<?php echo esc_attr( $af_card['title'] ); ?>"
+										loading="lazy"
+									/>
+									<?php if ( count( $af_photos ) > 1 ) : ?>
+										<span class="af-cs-card__photo-count" aria-hidden="true">
+											<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+											<?php echo esc_html( count( $af_photos ) ); ?>
 										</span>
+									<?php endif; ?>
+								<?php else : ?>
+									<div class="af-cs-card__placeholder" aria-hidden="true">
+										<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>
 									</div>
+								<?php endif; ?>
+								<span class="af-cs-card__badge af-cs-card__badge--<?php echo esc_attr( $af_card['status'] ); ?>">
+									<?php echo esc_html( $af_card['status_lbl'] ); ?>
+								</span>
+							</div>
 
-									<div class="af-cs-card__body">
-										<?php if ( $af_card['type'] ) : ?>
-											<span class="af-cs-card__type"><?php echo esc_html( $af_card['type'] ); ?></span>
-										<?php endif; ?>
+							<div class="af-cs-card__body">
+								<?php if ( $af_card['type'] ) : ?>
+									<span class="af-cs-card__type"><?php echo esc_html( $af_card['type'] ); ?></span>
+								<?php endif; ?>
+								<h3 class="af-cs-card__title"><?php echo esc_html( $af_card['title'] ); ?></h3>
+								<?php if ( $af_card['address'] ) : ?>
+									<p class="af-cs-card__address">
+										<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+										<?php echo esc_html( $af_card['address'] ); ?>
+									</p>
+								<?php endif; ?>
 
-										<h3 class="af-cs-card__title"><?php echo esc_html( $af_card['title'] ); ?></h3>
+								<ul class="af-cs-card__specs">
+									<?php if ( $af_card['bedrooms'] ) : ?>
+										<li>
+											<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8"/><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M12 10v10"/><path d="M2 15h20"/></svg>
+											<?php echo esc_html( $af_card['bedrooms'] ); ?>
+										</li>
+									<?php endif; ?>
+									<?php if ( $af_card['bathrooms'] ) : ?>
+										<li>
+											<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6 6.5 3.5a1.5 1.5 0 0 0-1-.5C4.683 3 4 3.683 4 4.5V17a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><line x1="10" y1="5" x2="8" y2="7"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+											<?php echo esc_html( $af_card['bathrooms'] ); ?>
+										</li>
+									<?php endif; ?>
+									<?php if ( $af_card['square_meters'] > 0 ) : ?>
+										<li>
+											<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+											<?php echo esc_html( number_format_i18n( $af_card['square_meters'] ) ); ?> m²
+										</li>
+									<?php endif; ?>
+									<?php if ( $af_card['parking'] > 0 ) : ?>
+										<li>
+											<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M7 15h.01M12 15h.01M17 15h.01"/></svg>
+											<?php echo esc_html( $af_card['parking'] ); ?>
+										</li>
+									<?php endif; ?>
+								</ul>
+							</div>
 
-										<?php if ( $af_card['address'] ) : ?>
-											<p class="af-cs-card__address"><?php echo esc_html( $af_card['address'] ); ?></p>
-										<?php endif; ?>
-
-										<ul class="af-cs-card__specs">
-											<?php if ( $af_card['bedrooms'] ) : ?>
-												<li><?php echo esc_html( sprintf( /* translators: %d: bedrooms */ _n( '%d dorm.', '%d dorms.', $af_card['bedrooms'], 'arriendo-facil' ), $af_card['bedrooms'] ) ); ?></li>
-											<?php endif; ?>
-											<?php if ( $af_card['bathrooms'] ) : ?>
-												<li><?php echo esc_html( sprintf( /* translators: %d: bathrooms */ _n( '%d baño', '%d baños', $af_card['bathrooms'], 'arriendo-facil' ), $af_card['bathrooms'] ) ); ?></li>
-											<?php endif; ?>
-											<?php if ( $af_card['square_meters'] > 0 ) : ?>
-												<li><?php echo esc_html( number_format_i18n( $af_card['square_meters'] ) ); ?> m²</li>
-											<?php endif; ?>
-											<?php if ( $af_card['parking'] > 0 ) : ?>
-												<li><?php echo esc_html( sprintf( /* translators: %d: parking spots */ _n( '%d parqueadero', '%d parqueaderos', $af_card['parking'], 'arriendo-facil' ), $af_card['parking'] ) ); ?></li>
-											<?php endif; ?>
-										</ul>
-
-										<div class="af-cs-card__price">
-											<?php if ( $af_card['monthly_rent'] > 0 ) : ?>
-												<span class="af-cs-card__amount">
-													$<?php echo esc_html( number_format_i18n( $af_card['monthly_rent'], 2 ) ); ?>
-												</span>
-												<small><?php esc_html_e( '/ mes', 'arriendo-facil' ); ?></small>
-											<?php else : ?>
-												<span class="af-cs-card__amount af-cs-card__amount--na">
-													<?php esc_html_e( 'A consultar', 'arriendo-facil' ); ?>
-												</span>
-											<?php endif; ?>
-										</div>
-									</div>
-
-									<button
-										type="button"
-										class="af-cs-card__flip"
-										data-af-cs-flip
-										aria-expanded="false"
-									>
-										<span class="af-cs-card__flip-text">
-											<?php esc_html_e( 'Ver detalles', 'arriendo-facil' ); ?>
-										</span>
-									</button>
+							<div class="af-cs-card__footer">
+								<div class="af-cs-card__price">
+									<?php if ( $af_card['monthly_rent'] > 0 ) : ?>
+										<strong>$<?php echo esc_html( number_format_i18n( $af_card['monthly_rent'], 2 ) ); ?></strong>
+										<small><?php esc_html_e( '/ mes', 'arriendo-facil' ); ?></small>
+									<?php else : ?>
+										<strong class="af-cs-card__price--na"><?php esc_html_e( 'A consultar', 'arriendo-facil' ); ?></strong>
+									<?php endif; ?>
 								</div>
-
-								<div class="af-cs-card__face af-cs-card__face--back">
-									<div class="af-cs-card__backbody">
-										<div class="af-cs-card__backhead">
-											<div class="af-cs-card__backhead-text">
-												<span class="af-cs-card__backeyebrow">
-													<?php
-													echo esc_html(
-														$af_card['type']
-															? $af_card['type']
-															: __( 'Detalle del inmueble', 'arriendo-facil' )
-													);
-													?>
-												</span>
-												<h4 class="af-cs-card__backtitle"><?php echo esc_html( $af_card['title'] ); ?></h4>
-											</div>
-
-											<?php if ( $af_card['monthly_rent'] > 0 ) : ?>
-												<p class="af-cs-card__backprice">
-													<span class="af-cs-card__backamount">
-														$<?php echo esc_html( number_format_i18n( $af_card['monthly_rent'], 2 ) ); ?>
-													</span>
-													<small><?php esc_html_e( '/ mes', 'arriendo-facil' ); ?></small>
-												</p>
-											<?php endif; ?>
-										</div>
-
-										<div class="af-cs-card__backgrid">
-											<div class="af-cs-card__backcol">
-												<?php if ( $af_card['excerpt'] ) : ?>
-													<div class="af-cs-card__excerptwrap">
-														<p class="af-cs-card__excerpt" data-af-cs-excerpt><?php echo esc_html( $af_card['excerpt'] ); ?></p>
-														<button
-															type="button"
-															class="af-cs-card__more"
-															data-af-cs-more
-															aria-expanded="false"
-															hidden
-														>
-															<span data-af-cs-more-text><?php esc_html_e( 'Leer más', 'arriendo-facil' ); ?></span>
-														</button>
-													</div>
-												<?php endif; ?>
-
-												<?php if ( $af_facts ) : ?>
-													<dl class="af-cs-card__facts">
-														<?php foreach ( $af_facts as $af_fact_label => $af_fact_value ) : ?>
-															<div class="af-cs-card__fact">
-																<dt class="af-cs-card__factlabel"><?php echo esc_html( $af_fact_label ); ?></dt>
-																<dd class="af-cs-card__factvalue"><?php echo esc_html( $af_fact_value ); ?></dd>
-															</div>
-														<?php endforeach; ?>
-													</dl>
-												<?php endif; ?>
-											</div>
-
-											<?php if ( ! empty( $af_card['amenities'] ) || ! empty( $af_card['utilities'] ) ) : ?>
-												<div class="af-cs-card__backcol">
-													<?php if ( ! empty( $af_card['amenities'] ) ) : ?>
-														<div class="af-cs-card__block">
-															<h5 class="af-cs-card__blocktitle">
-																<?php esc_html_e( 'Amenidades', 'arriendo-facil' ); ?>
-															</h5>
-															<ul class="af-cs-card__chips">
-																<?php foreach ( $af_amenities as $af_amenity ) : ?>
-																	<li class="af-cs-card__chip"><?php echo esc_html( $af_amenity ); ?></li>
-																<?php endforeach; ?>
-															</ul>
-															<?php if ( $af_amenities_extra ) : ?>
-																<ul class="af-cs-card__chips af-cs-card__chips--rest" data-af-cs-chips-rest hidden>
-																	<?php foreach ( $af_amenities_extra as $af_amenity ) : ?>
-																		<li class="af-cs-card__chip"><?php echo esc_html( $af_amenity ); ?></li>
-																	<?php endforeach; ?>
-																</ul>
-																<button
-																	type="button"
-																	class="af-cs-card__more"
-																	data-af-cs-more-chips
-																	aria-expanded="false"
-																>
-																	<span data-af-cs-more-chips-text>
-																		<?php
-																		echo esc_html(
-																			sprintf(
-																				/* translators: %d: number of hidden amenities */
-																				_n( '+%d más', '+%d más', count( $af_amenities_extra ), 'arriendo-facil' ),
-																				count( $af_amenities_extra )
-																			)
-																		);
-																		?>
-																	</span>
-																</button>
-															<?php endif; ?>
-														</div>
-													<?php endif; ?>
-
-													<?php if ( ! empty( $af_card['utilities'] ) ) : ?>
-														<div class="af-cs-card__block">
-															<h5 class="af-cs-card__blocktitle">
-																<?php esc_html_e( 'Servicios incluidos', 'arriendo-facil' ); ?>
-															</h5>
-															<ul class="af-cs-card__chips af-cs-card__chips--utilities">
-																<?php foreach ( $af_utilities as $af_utility ) : ?>
-																	<li class="af-cs-card__chip"><?php echo esc_html( $af_utility ); ?></li>
-																<?php endforeach; ?>
-															</ul>
-															<?php if ( $af_utilities_extra ) : ?>
-																<ul class="af-cs-card__chips af-cs-card__chips--rest" data-af-cs-chips-rest hidden>
-																	<?php foreach ( $af_utilities_extra as $af_utility ) : ?>
-																		<li class="af-cs-card__chip"><?php echo esc_html( $af_utility ); ?></li>
-																	<?php endforeach; ?>
-																</ul>
-																<button
-																	type="button"
-																	class="af-cs-card__more"
-																	data-af-cs-more-chips
-																	aria-expanded="false"
-																>
-																	<span data-af-cs-more-chips-text>
-																		<?php
-																		echo esc_html(
-																			sprintf(
-																				/* translators: %d: number of hidden utilities */
-																				_n( '+%d más', '+%d más', count( $af_utilities_extra ), 'arriendo-facil' ),
-																				count( $af_utilities_extra )
-																			)
-																		);
-																		?>
-																	</span>
-																</button>
-															<?php endif; ?>
-														</div>
-													<?php endif; ?>
-												</div>
-											<?php endif; ?>
-										</div>
-									</div>
-
-									<div class="af-cs-card__actions">
-										<?php if ( $af_ws_message ) : ?>
-											<a
-												class="af-cs-btn af-cs-btn--whatsapp"
-												href="<?php echo esc_url( $af_ws_message ); ?>"
-												rel="noopener"
-											>
-												<?php esc_html_e( 'Me interesa', 'arriendo-facil' ); ?>
-											</a>
-										<?php endif; ?>
-
-										<button type="button" class="af-cs-btn af-cs-btn--ghost" data-af-cs-flip>
-											<?php esc_html_e( 'Volver', 'arriendo-facil' ); ?>
-										</button>
-									</div>
-								</div>
+								<button
+									type="button"
+									class="af-cs-btn af-cs-btn--detail"
+									data-af-cs-open
+									aria-haspopup="dialog"
+								>
+									<?php esc_html_e( 'Ver detalles', 'arriendo-facil' ); ?>
+									<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+								</button>
 							</div>
 						</article>
 					<?php endforeach; ?>
@@ -608,6 +465,77 @@ get_header();
 		<?php endforeach; ?>
 
 	<?php endif; ?>
+
+	<!-- Property detail modal — populated via JS from data-af-cs-detail on each card -->
+	<div id="af-cs-modal" class="af-cs-modal" role="dialog" aria-modal="true" aria-labelledby="af-cs-modal-title" hidden>
+		<div class="af-cs-modal__overlay" data-af-cs-modal-close></div>
+		<div class="af-cs-modal__panel">
+
+			<button type="button" class="af-cs-modal__close" data-af-cs-modal-close aria-label="<?php esc_attr_e( 'Cerrar', 'arriendo-facil' ); ?>">
+				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+			</button>
+
+			<div class="af-cs-modal__gallery" data-af-cs-modal-gallery>
+				<div class="af-cs-modal__gallery-track" data-af-cs-modal-track></div>
+				<button type="button" class="af-cs-modal__gallery-nav af-cs-modal__gallery-nav--prev" data-af-cs-modal-prev aria-label="<?php esc_attr_e( 'Foto anterior', 'arriendo-facil' ); ?>">
+					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15,18 9,12 15,6"/></svg>
+				</button>
+				<button type="button" class="af-cs-modal__gallery-nav af-cs-modal__gallery-nav--next" data-af-cs-modal-next aria-label="<?php esc_attr_e( 'Foto siguiente', 'arriendo-facil' ); ?>">
+					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9,18 15,12 9,6"/></svg>
+				</button>
+				<div class="af-cs-modal__gallery-dots" data-af-cs-modal-dots aria-hidden="true"></div>
+				<span class="af-cs-modal__gallery-counter" data-af-cs-modal-counter aria-hidden="true"></span>
+			</div>
+
+			<div class="af-cs-modal__content">
+				<div class="af-cs-modal__header">
+					<div>
+						<span class="af-cs-modal__eyebrow" data-af-cs-modal-type></span>
+						<h2 class="af-cs-modal__title" id="af-cs-modal-title" data-af-cs-modal-title></h2>
+						<p class="af-cs-modal__address" data-af-cs-modal-address></p>
+					</div>
+					<div class="af-cs-modal__price-wrap">
+						<span class="af-cs-modal__badge" data-af-cs-modal-status></span>
+						<p class="af-cs-modal__price" data-af-cs-modal-price></p>
+					</div>
+				</div>
+
+				<ul class="af-cs-modal__specs" data-af-cs-modal-specs></ul>
+
+				<div class="af-cs-modal__description" data-af-cs-modal-description></div>
+
+				<dl class="af-cs-modal__facts" data-af-cs-modal-facts></dl>
+
+				<div class="af-cs-modal__chips-section" data-af-cs-modal-amenities-wrap>
+					<h3 class="af-cs-modal__section-title"><?php esc_html_e( 'Amenidades', 'arriendo-facil' ); ?></h3>
+					<ul class="af-cs-modal__chips" data-af-cs-modal-amenities></ul>
+				</div>
+
+				<div class="af-cs-modal__chips-section" data-af-cs-modal-utilities-wrap>
+					<h3 class="af-cs-modal__section-title"><?php esc_html_e( 'Servicios incluidos', 'arriendo-facil' ); ?></h3>
+					<ul class="af-cs-modal__chips af-cs-modal__chips--util" data-af-cs-modal-utilities></ul>
+				</div>
+
+				<div class="af-cs-modal__map-section" data-af-cs-modal-map-wrap>
+					<h3 class="af-cs-modal__section-title"><?php esc_html_e( 'Ubicación', 'arriendo-facil' ); ?></h3>
+					<div class="af-cs-modal__map" data-af-cs-modal-map>
+						<iframe data-af-cs-modal-map-iframe src="" width="100%" height="100%" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" title="<?php esc_attr_e( 'Mapa de ubicación', 'arriendo-facil' ); ?>" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+					</div>
+					<a class="af-cs-btn af-cs-btn--map" data-af-cs-modal-map-link href="#" target="_blank" rel="noopener noreferrer">
+						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+						<?php esc_html_e( 'Abrir ubicación en Google Maps', 'arriendo-facil' ); ?>
+					</a>
+				</div>
+
+				<div class="af-cs-modal__actions">
+					<a class="af-cs-btn af-cs-btn--whatsapp" data-af-cs-modal-whatsapp href="#" target="_blank" rel="noopener noreferrer" hidden>
+						<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>
+						<?php esc_html_e( 'Contactar por WhatsApp', 'arriendo-facil' ); ?>
+					</a>
+				</div>
+			</div>
+		</div>
+	</div>
 
 </main>
 

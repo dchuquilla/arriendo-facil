@@ -458,7 +458,7 @@ $totals_platform = array(
 											role="menuitem"
 											data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>"
 											data-email="<?php echo esc_attr( $admin_user->user_email ); ?>"
-											data-contact-name="<?php echo esc_attr( (string) $row['contact_name'] ); ?>"
+											data-contact-name="<?php echo esc_attr( $row['contact_name'] ? (string) $row['contact_name'] : (string) $admin_user->display_name ); ?>"
 											data-company="<?php echo esc_attr( (string) $row['company'] ); ?>"
 											data-phone="<?php echo esc_attr( (string) $row['phone'] ); ?>">
 											<?php esc_html_e( 'Editar datos', 'arriendo-facil' ); ?>

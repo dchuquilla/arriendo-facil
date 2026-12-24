@@ -1130,6 +1130,53 @@
 	border: none;
 }
 
+/* Fallback when Nominatim can't geocode the address */
+.af-cs-modal__map-fallback {
+	display: -webkit-flex;
+	display: flex;
+	-webkit-flex-direction: column;
+	flex-direction: column;
+	-webkit-align-items: center;
+	align-items: center;
+	-webkit-justify-content: center;
+	justify-content: center;
+	gap: 10px;
+	width: 100%;
+	height: 100%;
+	padding: 20px;
+	background: linear-gradient(135deg, #183c2b 0%, #426747 100%);
+	border-radius: 12px;
+	text-align: center;
+	text-decoration: none;
+	cursor: pointer;
+	-webkit-transition: opacity .2s;
+	transition: opacity .2s;
+}
+
+.af-cs-modal__map-fallback:hover {
+	opacity: .92;
+}
+
+.af-cs-modal__map-fallback-pin {
+	-webkit-filter: drop-shadow(0 4px 10px rgba(0,0,0,.35));
+	filter: drop-shadow(0 4px 10px rgba(0,0,0,.35));
+}
+
+.af-cs-modal__map-fallback-addr {
+	font-size: 13px;
+	font-weight: 600;
+	color: rgba(255,255,255,.92);
+	max-width: 90%;
+	overflow-wrap: anywhere;
+	line-height: 1.4;
+}
+
+.af-cs-modal__map-fallback-cta {
+	font-size: 12px;
+	color: rgba(255,255,255,.65);
+	font-weight: 500;
+}
+
 .af-cs-btn--map-full {
 	display: -webkit-flex;
 	display: flex;

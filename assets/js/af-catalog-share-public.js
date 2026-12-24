@@ -295,7 +295,6 @@
 		function buildMap( address ) {
 			var wrap      = modal.querySelector( '[data-af-cs-modal-map-wrap]' );
 			var container = modal.querySelector( '[data-af-cs-modal-map-container]' );
-			var loading   = modal.querySelector( '[data-af-cs-modal-map-loading]' );
 			var link      = modal.querySelector( '[data-af-cs-modal-map-link]' );
 
 			if ( ! wrap ) { return; }
@@ -307,21 +306,21 @@
 
 			wrap.hidden = false;
 
-			if ( link ) {
-				link.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent( address );
-			}
+			var mapsUrl = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent( address );
+			if ( link ) { link.href = mapsUrl; }
 
 			/* Destroy previous Leaflet instance so the container can be reused */
 			if ( leafletMap ) {
 				try { leafletMap.remove(); } catch ( e ) { /* ignore */ }
 				leafletMap = null;
 			}
+
+			/* Reset container to loading state */
 			if ( container ) {
-				container.innerHTML = '';
-				if ( loading ) {
-					loading = loading.cloneNode( true );
-					container.appendChild( loading );
-				}
+				container.innerHTML =
+					'<div class="af-cs-modal__map-loading" data-af-cs-modal-map-loading>' +
+						'<span class="af-cs-modal__map-spinner"></span>' +
+					'</div>';
 			}
 
 			loadLeaflet( function () {
@@ -337,54 +336,79 @@
 				var xhr = new XMLHttpRequest();
 				xhr.open( 'GET', url, true );
 				xhr.setRequestHeader( 'Accept', 'application/json' );
+
 				xhr.onload = function () {
-					if ( xhr.status !== 200 ) { return; }
-					try {
-						var resp = JSON.parse( xhr.responseText );
-						if ( ! resp.success || ! resp.data ) { return; }
+					var geocoded = false;
 
-						var lat = resp.data.lat;
-						var lon = resp.data.lon;
+					if ( xhr.status === 200 ) {
+						try {
+							var resp = JSON.parse( xhr.responseText );
+							if ( resp.success && resp.data && resp.data.lat ) {
+								geocoded = true;
+								renderLeaflet( resp.data.lat, resp.data.lon, address, container );
+							}
+						} catch ( e ) { /* JSON parse error */ }
+					}
 
-						/* Clear loading spinner and render map */
-						container.innerHTML = '';
-
-						leafletMap = L.map( container, {
-							center: [ lat, lon ],
-							zoom: 15,
-							scrollWheelZoom: false,
-							attributionControl: true,
-							zoomControl: true,
-						} );
-
-						L.tileLayer( 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-							attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
-							maxZoom: 19,
-						} ).addTo( leafletMap );
-
-						/* Custom teal marker matching brand colors */
-						var icon = L.divIcon( {
-							html: '<svg width="30" height="38" viewBox="0 0 30 38" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 0C6.716 0 0 6.716 0 15c0 11.25 15 23 15 23S30 26.25 30 15C30 6.716 23.284 0 15 0z" fill="#164a55"/><circle cx="15" cy="15" r="6" fill="#fff"/></svg>',
-							className: 'af-cs-leaflet-marker',
-							iconSize: [ 30, 38 ],
-							iconAnchor: [ 15, 38 ],
-							popupAnchor: [ 0, -38 ],
-						} );
-
-						L.marker( [ lat, lon ], { icon: icon } )
-							.addTo( leafletMap )
-							.bindPopup( '<strong>' + address + '</strong>' );
-
-						/* Force a resize after the modal finishes its display transition */
-						setTimeout( function () {
-							if ( leafletMap ) { leafletMap.invalidateSize(); }
-						}, 100 );
-
-					} catch ( err ) { /* geocoding failed — leave loading state */ }
+					if ( ! geocoded ) {
+						showMapFallback( container, address, mapsUrl );
+					}
 				};
-				xhr.onerror = function () { /* silent fail */ };
+
+				xhr.onerror = function () {
+					showMapFallback( container, address, mapsUrl );
+				};
+
 				xhr.send();
 			} );
+		}
+
+		function renderLeaflet( lat, lon, address, container ) {
+			container.innerHTML = '';
+
+			leafletMap = L.map( container, {
+				center: [ lat, lon ],
+				zoom: 15,
+				scrollWheelZoom: false,
+				attributionControl: true,
+				zoomControl: true,
+			} );
+
+			L.tileLayer( 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+				attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+				maxZoom: 19,
+			} ).addTo( leafletMap );
+
+			/* Brand green marker */
+			var icon = L.divIcon( {
+				html: '<svg width="30" height="38" viewBox="0 0 30 38" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 0C6.716 0 0 6.716 0 15c0 11.25 15 23 15 23S30 26.25 30 15C30 6.716 23.284 0 15 0z" fill="#426747"/><circle cx="15" cy="15" r="6" fill="#fff"/></svg>',
+				className: 'af-cs-leaflet-marker',
+				iconSize: [ 30, 38 ],
+				iconAnchor: [ 15, 38 ],
+				popupAnchor: [ 0, -38 ],
+			} );
+
+			L.marker( [ lat, lon ], { icon: icon } )
+				.addTo( leafletMap )
+				.bindPopup( '<strong>' + address + '</strong>' );
+
+			/* Force resize after CSS transition completes */
+			setTimeout( function () {
+				if ( leafletMap ) {
+					leafletMap.invalidateSize();
+					leafletMap.setView( [ lat, lon ], 15 );
+				}
+			}, 250 );
+		}
+
+		function showMapFallback( container, address, mapsUrl ) {
+			/* Address not found by Nominatim — show a branded card instead of gray box */
+			container.innerHTML =
+				'<a class="af-cs-modal__map-fallback" href="' + mapsUrl + '" target="_blank" rel="noopener noreferrer" aria-label="Abrir en Google Maps">' +
+					'<svg class="af-cs-modal__map-fallback-pin" width="32" height="40" viewBox="0 0 32 40" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16 0C7.163 0 0 7.163 0 16c0 12 16 24 16 24S32 28 32 16C32 7.163 24.837 0 16 0z" fill="#426747"/><circle cx="16" cy="16" r="7" fill="#fff"/></svg>' +
+					'<span class="af-cs-modal__map-fallback-addr">' + address + '</span>' +
+					'<span class="af-cs-modal__map-fallback-cta">Ver en Google Maps →</span>' +
+				'</a>';
 		}
 	}
 

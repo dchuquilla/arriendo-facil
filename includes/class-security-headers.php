@@ -157,9 +157,9 @@ class Arriendo_Facil_Security_Headers {
 			"default-src 'self'",
 			"script-src 'self' 'unsafe-inline' 'unsafe-eval' *.wp.com cdn.jsdelivr.net cdnjs.cloudflare.com www.youtube.com s.ytimg.com static.cloudflareinsights.com", // WordPress core uses eval for some JS.
 			"style-src 'self' 'unsafe-inline' fonts.googleapis.com cdnjs.cloudflare.com",
-			"img-src 'self' data: https:",
+			"img-src 'self' data: https: *.tile.openstreetmap.org *.openstreetmap.org",
 			"font-src 'self' fonts.gstatic.com",
-			"connect-src 'self'",
+			"connect-src 'self' nominatim.openstreetmap.org",
 			"frame-ancestors 'self'",
 			"frame-src https://www.youtube.com https://www.youtube-nocookie.com",
 			"object-src 'none'",

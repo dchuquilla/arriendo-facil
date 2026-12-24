@@ -449,45 +449,51 @@ $totals_platform = array(
 								<?php endif; ?>
 							</td>
 							<td data-label="<?php esc_attr_e( 'Acciones', 'arriendo-facil' ); ?>">
-								<button type="button" class="button af-toggle-license" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-next-status="<?php echo $is_active ? 'suspended' : 'active'; ?>">
-									<?php echo $is_active ? esc_html__( 'Suspender', 'arriendo-facil' ) : esc_html__( 'Activar', 'arriendo-facil' ); ?>
-								</button>
-								<button type="button" class="button af-edit-manager"
-									data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>"
-									data-email="<?php echo esc_attr( $admin_user->user_email ); ?>"
-									data-contact-name="<?php echo esc_attr( (string) $row['contact_name'] ); ?>"
-									data-company="<?php echo esc_attr( (string) $row['company'] ); ?>"
-									data-phone="<?php echo esc_attr( (string) $row['phone'] ); ?>">
-									<?php esc_html_e( 'Editar', 'arriendo-facil' ); ?>
-								</button>
-								<button type="button" class="button af-btn--danger af-delete-license" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>" data-user-email="<?php echo esc_attr( $admin_user->user_email ); ?>">
-									<?php esc_html_e( 'Eliminar', 'arriendo-facil' ); ?>
-								</button>
-								<?php if ( $row['must_change_password'] ) : ?>
-									<button type="button" class="button af-resend-credentials" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-email="<?php echo esc_attr( $admin_user->user_email ); ?>" title="<?php esc_attr_e( 'Aún no ha ingresado por primera vez', 'arriendo-facil' ); ?>">
-										<?php esc_html_e( 'Reenviar acceso', 'arriendo-facil' ); ?>
-									</button>
-								<?php endif; ?>
-								<?php if ( $needs_review ) : ?>
-									<button type="button" class="button af-review-admin" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>">
-										<?php esc_html_e( 'Revisar', 'arriendo-facil' ); ?>
-									</button>
-								<?php endif; ?>
-								<?php if ( 'empresarial' !== $row_plan ) : ?>
-									<button type="button"
-										class="button af-btn--empresarial af-activate-empresarial"
-										data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>"
-										data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>">
-										<?php esc_html_e( 'Activar Empresarial', 'arriendo-facil' ); ?>
-									</button>
-								<?php else : ?>
-									<button type="button"
-										class="button af-btn--danger af-deactivate-empresarial"
-										data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>"
-										data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>">
-										<?php esc_html_e( 'Desactivar Empresarial', 'arriendo-facil' ); ?>
-									</button>
-								<?php endif; ?>
+								<div class="af-padmin-actions">
+									<div class="af-padmin-actions__row">
+										<button type="button" class="button af-toggle-license" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-next-status="<?php echo $is_active ? 'suspended' : 'active'; ?>">
+											<?php echo $is_active ? esc_html__( 'Suspender', 'arriendo-facil' ) : esc_html__( 'Activar', 'arriendo-facil' ); ?>
+										</button>
+										<button type="button" class="button af-edit-manager"
+											data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>"
+											data-email="<?php echo esc_attr( $admin_user->user_email ); ?>"
+											data-contact-name="<?php echo esc_attr( (string) $row['contact_name'] ); ?>"
+											data-company="<?php echo esc_attr( (string) $row['company'] ); ?>"
+											data-phone="<?php echo esc_attr( (string) $row['phone'] ); ?>">
+											<?php esc_html_e( 'Editar', 'arriendo-facil' ); ?>
+										</button>
+										<button type="button" class="button af-btn--danger af-delete-license" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>" data-user-email="<?php echo esc_attr( $admin_user->user_email ); ?>">
+											<?php esc_html_e( 'Eliminar', 'arriendo-facil' ); ?>
+										</button>
+									</div>
+								<div class="af-padmin-actions__row">
+										<?php if ( $row['must_change_password'] ) : ?>
+											<button type="button" class="button af-resend-credentials" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-email="<?php echo esc_attr( $admin_user->user_email ); ?>" title="<?php esc_attr_e( 'Aún no ha ingresado por primera vez', 'arriendo-facil' ); ?>">
+												<?php esc_html_e( 'Reenviar acceso', 'arriendo-facil' ); ?>
+											</button>
+										<?php endif; ?>
+										<?php if ( $needs_review ) : ?>
+											<button type="button" class="button af-review-admin" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>">
+												<?php esc_html_e( 'Revisar', 'arriendo-facil' ); ?>
+											</button>
+										<?php endif; ?>
+										<?php if ( 'empresarial' !== $row_plan ) : ?>
+											<button type="button"
+												class="button af-btn--empresarial af-activate-empresarial"
+												data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>"
+												data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>">
+												<?php esc_html_e( '+ Empresarial', 'arriendo-facil' ); ?>
+											</button>
+										<?php else : ?>
+											<button type="button"
+												class="button af-btn--danger af-deactivate-empresarial"
+												data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>"
+												data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>">
+												<?php esc_html_e( '— Empresarial', 'arriendo-facil' ); ?>
+											</button>
+										<?php endif; ?>
+									</div>
+								</div>
 							</td>
 						</tr>
 					<?php endforeach; ?>
@@ -1305,4 +1311,7 @@ $totals_platform = array(
 .af-row--hidden { display:none !important; }
 .af-plan-qr-upload { margin:12px 0 20px; display:flex; flex-direction:column; gap:8px; }
 .af-plan-qr-upload__row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.af-padmin-actions { display:flex; flex-direction:column; gap:5px; min-width:180px; }
+.af-padmin-actions__row { display:flex; gap:4px; flex-wrap:wrap; }
+.af-padmin-actions__row .button { flex:1 1 auto; font-size:12px; padding:3px 8px; min-height:28px; white-space:nowrap; }
 </style>

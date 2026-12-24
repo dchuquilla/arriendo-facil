@@ -551,12 +551,13 @@ namespace ArriendoFacil\Tests {
 		/**
 		 * @test
 		 * admin_row() returns a danger tone and can_renew=true when a paid plan has lapsed
-		 * (plan is now 'free' but META_PREV stores the previous paid plan).
+		 * (plan stays as 'basic', suspended flag set, expires in the past).
 		 */
 		public function test_admin_row_lapsed_plan(): void {
-			$this->setupAdminRowUser( 'free' );
-			// Record that the previous plan was 'basic' (simulates a lapsed paid plan).
-			update_user_meta( $this->uid, \Arriendo_Facil_Plan_Billing::META_PREV, 'basic' );
+			$this->setupAdminRowUser( 'basic' );
+			// Simulate a lapsed plan: expired 5 days ago, account suspended.
+			update_user_meta( $this->uid, \Arriendo_Facil_Plan_Billing::META_EXPIRES, time() - 5 * DAY_IN_SECONDS );
+			update_user_meta( $this->uid, \Arriendo_Facil_Plan_Billing::META_SUSPENDED, '1' );
 
 			$row = \Arriendo_Facil_Plan_Billing::admin_row( $this->uid );
 

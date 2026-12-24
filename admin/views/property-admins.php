@@ -452,6 +452,14 @@ $totals_platform = array(
 								<button type="button" class="button af-toggle-license" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-next-status="<?php echo $is_active ? 'suspended' : 'active'; ?>">
 									<?php echo $is_active ? esc_html__( 'Suspender', 'arriendo-facil' ) : esc_html__( 'Activar', 'arriendo-facil' ); ?>
 								</button>
+								<button type="button" class="button af-edit-manager"
+									data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>"
+									data-email="<?php echo esc_attr( $admin_user->user_email ); ?>"
+									data-contact-name="<?php echo esc_attr( (string) $row['contact_name'] ); ?>"
+									data-company="<?php echo esc_attr( (string) $row['company'] ); ?>"
+									data-phone="<?php echo esc_attr( (string) $row['phone'] ); ?>">
+									<?php esc_html_e( 'Editar', 'arriendo-facil' ); ?>
+								</button>
 								<button type="button" class="button af-btn--danger af-delete-license" data-user-id="<?php echo esc_attr( $admin_user->ID ); ?>" data-user-name="<?php echo esc_attr( $row['contact_name'] ? $row['contact_name'] : $admin_user->display_name ); ?>" data-user-email="<?php echo esc_attr( $admin_user->user_email ); ?>">
 									<?php esc_html_e( 'Eliminar', 'arriendo-facil' ); ?>
 								</button>
@@ -490,6 +498,47 @@ $totals_platform = array(
 	</div>
 
 	<?php Arriendo_Facil_Account_Deletion::render_admin_section(); ?>
+</div>
+
+<div class="af-modal af-edit-manager-modal" id="af-edit-manager-modal" role="dialog" aria-modal="true" aria-labelledby="af-edit-manager-title" hidden>
+	<div class="af-modal__backdrop" data-af-edit-close></div>
+	<div class="af-modal__dialog">
+		<h2 class="af-modal__title" id="af-edit-manager-title"><?php esc_html_e( 'Editar gestor', 'arriendo-facil' ); ?></h2>
+		<div class="af-edit-manager-modal__fields">
+			<label for="af-edit-email"><?php esc_html_e( 'Correo electrónico', 'arriendo-facil' ); ?>
+				<input type="email" id="af-edit-email" autocomplete="off" />
+			</label>
+			<label for="af-edit-contact-name"><?php esc_html_e( 'Nombre de contacto', 'arriendo-facil' ); ?>
+				<input type="text" id="af-edit-contact-name" autocomplete="off" />
+			</label>
+			<label for="af-edit-company"><?php esc_html_e( 'Empresa', 'arriendo-facil' ); ?>
+				<input type="text" id="af-edit-company" autocomplete="off" />
+			</label>
+			<label for="af-edit-phone"><?php esc_html_e( 'Teléfono', 'arriendo-facil' ); ?>
+				<input type="tel" id="af-edit-phone" autocomplete="off" />
+			</label>
+		</div>
+		<p class="af-modal__status" id="af-edit-manager-status" role="alert"></p>
+		<div class="af-modal__footer">
+			<button type="button" class="button" data-af-edit-close><?php esc_html_e( 'Cancelar', 'arriendo-facil' ); ?></button>
+			<button type="button" class="button button-primary" id="af-edit-manager-save"><?php esc_html_e( 'Guardar cambios', 'arriendo-facil' ); ?></button>
+		</div>
+	</div>
+	<style>
+		.af-edit-manager-modal { position: fixed; inset: 0; z-index: 100080; display: flex; align-items: center; justify-content: center; }
+		.af-edit-manager-modal[hidden] { display: none; }
+		.af-edit-manager-modal .af-modal__backdrop { position: absolute; inset: 0; }
+		.af-edit-manager-modal *, .af-edit-manager-modal *::before { box-sizing: border-box; }
+		.af-edit-manager-modal .af-modal__dialog { position: relative; display: block; width: min(520px, 92vw); padding: 24px; }
+		.af-edit-manager-modal .af-modal__dialog::before { content: none; }
+		.af-edit-manager-modal__fields { display: flex; flex-direction: column; gap: 12px; margin: 12px 0 0; }
+		.af-edit-manager-modal__fields label { display: flex; flex-direction: column; gap: 4px; font-weight: 500; font-size: 13px; }
+		.af-edit-manager-modal__fields input { width: 100%; }
+		.af-edit-manager-modal .af-modal__status { min-height: 1.4em; margin: 8px 0 0; color: var(--af-negative, #B03A36); }
+		.af-edit-manager-modal .af-modal__footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+		.af-edit-manager-modal .af-modal__footer .button { flex: 1 1 auto; }
+		@media (min-width: 783px) { .af-edit-manager-modal .af-modal__footer .button { flex: 0 0 auto; } }
+	</style>
 </div>
 
 <div class="af-modal af-delete-license-modal" id="af-delete-license-modal" role="dialog" aria-modal="true" aria-labelledby="af-delete-license-title" hidden>
@@ -1028,6 +1077,74 @@ $totals_platform = array(
 			});
 		}
 	}());
+
+	const editModal = document.getElementById('af-edit-manager-modal');
+	if (editModal) {
+		const editEmail       = document.getElementById('af-edit-email');
+		const editContactName = document.getElementById('af-edit-contact-name');
+		const editCompany     = document.getElementById('af-edit-company');
+		const editPhone       = document.getElementById('af-edit-phone');
+		const editSaveBtn     = document.getElementById('af-edit-manager-save');
+		const editStatus      = document.getElementById('af-edit-manager-status');
+		let editTarget = null;
+
+		const closeEdit = function () {
+			editModal.hidden = true;
+			if (editTarget) { editTarget.focus(); }
+			editTarget = null;
+		};
+
+		document.querySelectorAll('.af-edit-manager').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				editTarget = btn;
+				editEmail.value       = btn.dataset.email       || '';
+				editContactName.value = btn.dataset.contactName || '';
+				editCompany.value     = btn.dataset.company     || '';
+				editPhone.value       = btn.dataset.phone       || '';
+				editStatus.textContent = '';
+				editSaveBtn.disabled = false;
+				editModal.hidden = false;
+				editEmail.focus();
+			});
+		});
+
+		editModal.querySelectorAll('[data-af-edit-close]').forEach(function (el) {
+			el.addEventListener('click', closeEdit);
+		});
+
+		document.addEventListener('keydown', function (e) {
+			if (e.key === 'Escape' && !editModal.hidden) { closeEdit(); }
+		});
+
+		editSaveBtn.addEventListener('click', function () {
+			if (!editTarget) { return; }
+			editSaveBtn.disabled = true;
+			editStatus.textContent = '';
+
+			post('af_update_manager_info', {
+				user_id:      editTarget.dataset.userId,
+				email:        editEmail.value.trim(),
+				contact_name: editContactName.value.trim(),
+				company_name: editCompany.value.trim(),
+				phone:        editPhone.value.trim()
+			}).then(function (res) {
+				if (res && res.success) {
+					if (typeof window.afNotify === 'function') {
+						window.afNotify(res.data.message, 'success');
+					}
+					window.location.reload();
+				} else {
+					editSaveBtn.disabled = false;
+					editStatus.textContent = (res && res.data && res.data.message)
+						? res.data.message
+						: '<?php echo esc_js( __( 'Error inesperado.', 'arriendo-facil' ) ); ?>';
+				}
+			}).catch(function () {
+				editSaveBtn.disabled = false;
+				editStatus.textContent = '<?php echo esc_js( __( 'Error de red. Intenta nuevamente.', 'arriendo-facil' ) ); ?>';
+			});
+		});
+	}
 
 	document.querySelectorAll('.af-resend-credentials').forEach(function (btn) {
 		btn.addEventListener('click', function () {

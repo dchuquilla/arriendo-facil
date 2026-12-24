@@ -391,11 +391,11 @@ class Arriendo_Facil_Plan_Billing {
 				$tone  = 'danger';
 				break;
 			default: // lapsed.
-				$title = __( 'Tu plan volvió a Free', 'arriendo-facil' );
+				$title = __( 'Acceso suspendido por falta de pago', 'arriendo-facil' );
 				$text  = sprintf(
-					/* translators: %s: previous plan */
-					__( 'No recibimos la renovación de tu plan %s. Conservamos todos tus datos: se administra tu primer inmueble y el resto queda oculto hasta que renueves o contrates un plan con capacidad suficiente.', 'arriendo-facil' ),
-					$defs[ $previous ]['label']
+					/* translators: %s: plan */
+					__( 'No recibimos la renovación de tu plan %s. Tu acceso quedó suspendido hasta que se confirme el pago. Tus datos están seguros.', 'arriendo-facil' ),
+					$label
 				);
 				$tone  = 'danger';
 		}
@@ -475,10 +475,18 @@ class Arriendo_Facil_Plan_Billing {
 		update_user_meta( $user_id, Arriendo_Facil_Plans::META_SINCE, time() );
 		delete_user_meta( $user_id, self::META_REMINDED );
 		delete_user_meta( $user_id, self::META_PREV );
+		delete_user_meta( $user_id, self::META_SUSPENDED );
 
 		Arriendo_Facil_Plans::log_history( $user_id, $plan, $plan, $by, 'renew' );
 		self::push_notice( $user_id, 'renewed', $plan, $plan );
 		Arriendo_Facil_Plans::apply_property_limit( $user_id );
+
+		if ( 'empresarial' === $plan && class_exists( 'Arriendo_Facil_Organization' ) ) {
+			$org = Arriendo_Facil_Organization::get_org_for_user( $user_id );
+			if ( $org && Arriendo_Facil_Organization::STATUS_SUSPENDED === $org->status ) {
+				Arriendo_Facil_Organization::update_status( (int) $org->id, Arriendo_Facil_Organization::STATUS_ACTIVE );
+			}
+		}
 
 		return array( 'expires' => $expires, 'plan' => $plan );
 	}
@@ -501,6 +509,11 @@ class Arriendo_Facil_Plan_Billing {
 			return false;
 		}
 
+		// Ya suspendida por una ejecución anterior: no hacer nada.
+		if ( self::is_suspended( $user_id ) ) {
+			return false;
+		}
+
 		if ( ! Arriendo_Facil_Plans::lock( $user_id ) ) {
 			return false;
 		}
@@ -509,11 +522,26 @@ class Arriendo_Facil_Plan_Billing {
 		wp_cache_delete( $user_id, 'user_meta' );
 		Arriendo_Facil_Plans::forget( $user_id );
 		$snap = self::snapshot( $user_id );
-		if ( ! $snap['paid'] || 'lapsed' !== $snap['state'] ) {
+		if ( ! $snap['paid'] || 'lapsed' !== $snap['state'] || self::is_suspended( $user_id ) ) {
 			return false;
 		}
 
-		return Arriendo_Facil_Plans::set_plan( $user_id, 'free', array( 'reason' => 'lapsed', 'by' => 0 ) );
+		// El plan NO baja a Free: se suspende la cuenta en el mismo nivel hasta que pague.
+		$plan = Arriendo_Facil_Plans::get_plan( $user_id );
+		update_user_meta( $user_id, self::META_SUSPENDED, '1' );
+		update_user_meta( $user_id, self::META_PREV, $plan );
+		Arriendo_Facil_Plans::log_history( $user_id, $plan, $plan, 0, 'lapsed' );
+		self::push_notice( $user_id, 'lapsed', $plan, $plan );
+		Arriendo_Facil_Plans::flush_usage_cache( $user_id );
+
+		if ( 'empresarial' === $plan && class_exists( 'Arriendo_Facil_Organization' ) ) {
+			$org = Arriendo_Facil_Organization::get_org_for_user( $user_id );
+			if ( $org && Arriendo_Facil_Organization::STATUS_ACTIVE === $org->status ) {
+				Arriendo_Facil_Organization::update_status( (int) $org->id, Arriendo_Facil_Organization::STATUS_SUSPENDED );
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -605,6 +633,11 @@ class Arriendo_Facil_Plan_Billing {
 				continue;
 			}
 
+			// Ya suspendida: no enviar más recordatorios.
+			if ( self::is_suspended( $user_id ) ) {
+				continue;
+			}
+
 			$snap = self::snapshot( $user_id );
 			if ( ! $snap['paid'] || ! $snap['expires'] ) {
 				continue;
@@ -651,10 +684,10 @@ class Arriendo_Facil_Plan_Billing {
 		$name    = $user->display_name;
 
 		if ( 'lapsed' === $kind ) {
-			$subject = __( '[Arriendo Fácil] Tu plan volvió a Free', 'arriendo-facil' );
+			$subject = __( '[Arriendo Fácil] Tu acceso fue suspendido por falta de pago', 'arriendo-facil' );
 			$body    = sprintf(
-				/* translators: 1: name, 2: previous plan, 3: url */
-				__( "Hola %1\$s,\n\nNo recibimos la renovación de tu plan %2\$s, por lo que tu cuenta pasó al plan Free.\n\nNo borramos nada: se administra tu primer inmueble y el resto queda oculto, con todos sus datos, hasta que renueves o contrates un plan con capacidad suficiente.\n\nPuedes renovar desde: %3\$s", 'arriendo-facil' ),
+				/* translators: 1: name, 2: plan, 3: url */
+				__( "Hola %1\$s,\n\nNo recibimos la renovación de tu plan %2\$s, por lo que tu acceso quedó suspendido.\n\nTus datos están seguros y tu plan sigue siendo %2\$s. Para recuperar el acceso, envía tu comprobante de pago y lo reactivamos de inmediato.\n\nMi plan: %3\$s", 'arriendo-facil' ),
 				$name,
 				$prev,
 				$url

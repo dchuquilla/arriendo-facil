@@ -22,6 +22,7 @@ class Arriendo_Facil_Property_Admins_Controller {
 	public function __construct() {
 		add_action( 'wp_ajax_af_create_property_admin', array( $this, 'ajax_create_property_admin' ) );
 		add_action( 'wp_ajax_af_resend_credentials', array( $this, 'ajax_resend_credentials' ) );
+		add_action( 'wp_ajax_af_update_manager_info', array( $this, 'ajax_update_manager_info' ) );
 		add_action( 'wp_ajax_af_set_property_admin_status', array( $this, 'ajax_set_property_admin_status' ) );
 		add_action( 'wp_ajax_af_delete_property_admin', array( $this, 'ajax_delete_property_admin' ) );
 		add_action( 'admin_init', array( $this, 'require_password_change' ), 1 );
@@ -232,6 +233,65 @@ class Arriendo_Facil_Property_Admins_Controller {
 				'email_sent' => $email_sent,
 			)
 		);
+	}
+
+	/**
+	 * AJAX: updates editable profile fields of a property-admin (email, names, phone).
+	 * Only the super admin can call this endpoint.
+	 *
+	 * @return void
+	 */
+	public function ajax_update_manager_info() {
+		check_ajax_referer( 'af_property_admin_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permiso denegado.', 'arriendo-facil' ) ), 403 );
+		}
+
+		$user_id      = isset( $_POST['user_id'] ) ? absint( wp_unslash( $_POST['user_id'] ) ) : 0;
+		$new_email    = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
+		$contact_name = isset( $_POST['contact_name'] ) ? sanitize_text_field( wp_unslash( $_POST['contact_name'] ) ) : '';
+		$company_name = isset( $_POST['company_name'] ) ? sanitize_text_field( wp_unslash( $_POST['company_name'] ) ) : '';
+		$phone        = isset( $_POST['phone'] ) ? sanitize_text_field( wp_unslash( $_POST['phone'] ) ) : '';
+
+		if ( ! $user_id || ! is_email( $new_email ) ) {
+			wp_send_json_error( array( 'message' => __( 'ID de gestor y correo válido son obligatorios.', 'arriendo-facil' ) ), 400 );
+		}
+
+		$user = get_userdata( $user_id );
+		if ( ! $user || ! in_array( 'af_property_admin', (array) $user->roles, true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Gestor no encontrado.', 'arriendo-facil' ) ), 404 );
+		}
+
+		$email_changed = strtolower( $new_email ) !== strtolower( $user->user_email );
+
+		if ( $email_changed ) {
+			$existing = email_exists( $new_email );
+			if ( $existing && (int) $existing !== $user_id ) {
+				wp_send_json_error( array( 'message' => __( 'Ya existe una cuenta con ese correo.', 'arriendo-facil' ) ), 400 );
+			}
+
+			$result = wp_update_user( array(
+				'ID'         => $user_id,
+				'user_email' => $new_email,
+			) );
+
+			if ( is_wp_error( $result ) ) {
+				wp_send_json_error( array( 'message' => $result->get_error_message() ), 500 );
+			}
+
+			// New email requires re-verification.
+			update_user_meta( $user_id, 'af_admin_email_verified', 0 );
+		}
+
+		update_user_meta( $user_id, 'af_contact_name', $contact_name );
+		update_user_meta( $user_id, 'af_company_name', $company_name );
+		update_user_meta( $user_id, 'af_contact_phone', $phone );
+
+		wp_send_json_success( array(
+			'message'       => __( 'Datos del gestor actualizados.', 'arriendo-facil' ),
+			'email_changed' => $email_changed,
+		) );
 	}
 
 	/**

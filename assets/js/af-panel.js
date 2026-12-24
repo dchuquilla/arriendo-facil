@@ -63,13 +63,21 @@
 		var clear = 'transform,opacity,visibility';
 		var tl = g.timeline({ defaults: { ease: 'power3.out' } });
 
-		tl.from('.af-panel__head > *', { y: 14, opacity: 0, duration: 0.5, stagger: 0.08, clearProps: clear })
-			.from('.af-quick__item', { y: 18, opacity: 0, scale: 0.92, duration: 0.45, stagger: 0.06, clearProps: clear }, '-=0.25')
-			.from('.af-quick__icon', { scale: 0.6, duration: 0.5, ease: 'back.out(2)', stagger: 0.06, clearProps: 'transform' }, '<0.1')
-			.from('.af-pk', { y: 28, opacity: 0, scale: 0.97, duration: 0.6, stagger: 0.09, clearProps: clear }, '-=0.25')
-			.from('.af-pcard', { y: 26, opacity: 0, duration: 0.6, stagger: 0.1, clearProps: clear }, '-=0.35')
-			.from('.af-plist__item', { x: -12, opacity: 0, duration: 0.4, stagger: 0.05, clearProps: clear }, '-=0.5')
-			.from('.af-pstart__step', { y: 12, opacity: 0, duration: 0.4, stagger: 0.08, clearProps: clear }, '-=0.4');
+		var head     = $$('.af-panel__head > *');
+		var quick    = $$('.af-quick__item');
+		var quickIco = $$('.af-quick__icon');
+		var pk       = $$('.af-pk');
+		var pcard    = $$('.af-pcard');
+		var plist    = $$('.af-plist__item');
+		var pstart   = $$('.af-pstart__step');
+
+		if (head.length)     { tl.from(head,     { y: 14, opacity: 0, duration: 0.5, stagger: 0.08, clearProps: clear }); }
+		if (quick.length)    { tl.from(quick,    { y: 18, opacity: 0, scale: 0.92, duration: 0.45, stagger: 0.06, clearProps: clear }, '-=0.25'); }
+		if (quickIco.length) { tl.from(quickIco, { scale: 0.6, duration: 0.5, ease: 'back.out(2)', stagger: 0.06, clearProps: 'transform' }, '<0.1'); }
+		if (pk.length)       { tl.from(pk,       { y: 28, opacity: 0, scale: 0.97, duration: 0.6, stagger: 0.09, clearProps: clear }, '-=0.25'); }
+		if (pcard.length)    { tl.from(pcard,    { y: 26, opacity: 0, duration: 0.6, stagger: 0.1, clearProps: clear }, '-=0.35'); }
+		if (plist.length)    { tl.from(plist,    { x: -12, opacity: 0, duration: 0.4, stagger: 0.05, clearProps: clear }, '-=0.5'); }
+		if (pstart.length)   { tl.from(pstart,   { y: 12, opacity: 0, duration: 0.4, stagger: 0.08, clearProps: clear }, '-=0.4'); }
 
 		$$('[data-pbar]').forEach(function (bar) {
 			g.from(bar, { scaleX: 0, duration: 1.1, delay: 0.5, ease: 'power3.out', clearProps: 'transform' });
@@ -106,8 +114,10 @@
 			});
 		});
 
-		// Insignias de número: aparecen con un pequeño rebote al final de la entrada.
-		g.from('.af-pcard__count, .af-plist__main--task strong', { scale: 0, duration: 0.45, delay: 0.9, stagger: 0.07, ease: 'back.out(2.4)', clearProps: 'transform' });
+		var badges = $$('.af-pcard__count, .af-plist__main--task strong');
+		if (badges.length) {
+			g.from(badges, { scale: 0, duration: 0.45, delay: 0.9, stagger: 0.07, ease: 'back.out(2.4)', clearProps: 'transform' });
+		}
 
 		$$('.af-pk--danger .af-pk__icon').forEach(function (icon) {
 			g.to(icon, { scale: 1.12, duration: 0.9, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 1.5 });

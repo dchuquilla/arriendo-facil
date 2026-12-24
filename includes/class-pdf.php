@@ -377,9 +377,12 @@ class Arriendo_Facil_Pdf {
 
 		$this->op(
 			sprintf(
-				'BT %s %.2F Tf 1 0 0 1 %.2F %.2F Tm (%s) Tj ET',
+				'BT /%s %.2F Tf %s %s %s rg 1 0 0 1 %.2F %.2F Tm (%s) Tj ET',
 				$font,
 				$size,
+				self::n( $this->fill[0] ),
+				self::n( $this->fill[1] ),
+				self::n( $this->fill[2] ),
 				$x,
 				self::y_pdf( $y ),
 				self::pdf_string( $encoded )

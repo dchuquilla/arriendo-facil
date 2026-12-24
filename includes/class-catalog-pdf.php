@@ -20,14 +20,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Arriendo_Facil_Catalog_Pdf {
 
-	/* Palette, kept in sync with the public stylesheet. */
-	const INK        = '#0f172a';
-	const MUTED      = '#64748b';
-	const LINE       = '#e2e8f0';
+	/* Palette, kept in sync with the public stylesheet (verde natural). */
+	const INK        = '#1d3027';
+	const MUTED      = '#526356';
+	const LINE       = '#d3ddcc';
 	const CARD_BG    = '#ffffff';
-	const PAGE_BG    = '#f8fafc';
-	const BRAND      = '#1d4ed8';
-	const STATUS_BG  = '#f1f5f9';
+	const PAGE_BG    = '#f6f7ef';
+	const BRAND      = '#426747';
+	const BRAND_DARK = '#183c2b';
+	const STATUS_BG  = '#e5ecdd';
 
 	/**
 	 * Card metrics (pt).

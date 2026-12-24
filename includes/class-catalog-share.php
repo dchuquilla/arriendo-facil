@@ -269,9 +269,9 @@ class Arriendo_Facil_Catalog_Share {
 	 */
 	public static function status_styles() {
 		return array(
-			'available'   => array( 'label' => __( 'Disponible', 'arriendo-facil' ), 'fg' => '#ffffff', 'bg' => '#15803d' ),
-			'rented'      => array( 'label' => __( 'Arrendado', 'arriendo-facil' ), 'fg' => '#ffffff', 'bg' => '#1d4ed8' ),
-			'maintenance' => array( 'label' => __( 'En mantenimiento', 'arriendo-facil' ), 'fg' => '#ffffff', 'bg' => '#b45309' ),
+			'available'   => array( 'label' => __( 'Disponible', 'arriendo-facil' ), 'fg' => '#ffffff', 'bg' => '#426747' ),
+			'rented'      => array( 'label' => __( 'Arrendado', 'arriendo-facil' ), 'fg' => '#ffffff', 'bg' => '#183c2b' ),
+			'maintenance' => array( 'label' => __( 'En mantenimiento', 'arriendo-facil' ), 'fg' => '#ffffff', 'bg' => '#9a6128' ),
 		);
 	}
 

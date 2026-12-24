@@ -327,10 +327,12 @@
 			loadLeaflet( function () {
 				if ( ! window.L || ! container ) { return; }
 
-				/* Nominatim geocoding — free, no API key */
-				var url = 'https://nominatim.openstreetmap.org/search?q='
-					+ encodeURIComponent( address )
-					+ '&format=json&limit=1&accept-language=es';
+				/* Geocoding via our own WP AJAX proxy (stays within connect-src 'self') */
+				var cfg = window.afCatalogPublic || {};
+				var url = ( cfg.ajaxUrl || '/wp-admin/admin-ajax.php' )
+					+ '?action=af_cs_geocode'
+					+ '&nonce=' + encodeURIComponent( cfg.geocodeNonce || '' )
+					+ '&address=' + encodeURIComponent( address );
 
 				var xhr = new XMLHttpRequest();
 				xhr.open( 'GET', url, true );
@@ -338,11 +340,11 @@
 				xhr.onload = function () {
 					if ( xhr.status !== 200 ) { return; }
 					try {
-						var results = JSON.parse( xhr.responseText );
-						if ( ! results || ! results[0] ) { return; }
+						var resp = JSON.parse( xhr.responseText );
+						if ( ! resp.success || ! resp.data ) { return; }
 
-						var lat = parseFloat( results[0].lat );
-						var lon = parseFloat( results[0].lon );
+						var lat = resp.data.lat;
+						var lon = resp.data.lon;
 
 						/* Clear loading spinner and render map */
 						container.innerHTML = '';

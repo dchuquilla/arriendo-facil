@@ -45,6 +45,9 @@ class Arriendo_Facil_Catalog_Share {
 
 		add_action( 'wp_ajax_af_catalog_share_stats', array( $this, 'ajax_stats' ) );
 
+		add_action( 'wp_ajax_nopriv_af_cs_geocode', array( $this, 'ajax_geocode' ) );
+		add_action( 'wp_ajax_af_cs_geocode',        array( $this, 'ajax_geocode' ) );
+
 		add_shortcode( 'af_catalog_share', array( $this, 'render_shortcode' ) );
 
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
@@ -840,9 +843,58 @@ class Arriendo_Facil_Catalog_Share {
 					'countLabelPlural' => __( 'propiedades', 'arriendo-facil' ),
 					'unitLabel'        => __( 'inmueble', 'arriendo-facil' ),
 					'unitLabelPlural'  => __( 'inmuebles', 'arriendo-facil' ),
+					'ajaxUrl'          => admin_url( 'admin-ajax.php' ),
+					'geocodeNonce'     => wp_create_nonce( 'af_cs_geocode' ),
 				)
 			);
 		}
+	}
+
+	/**
+	 * Server-side geocoding proxy: calls Nominatim so the browser stays within
+	 * connect-src 'self' and no API key is required.
+	 */
+	public function ajax_geocode() {
+		check_ajax_referer( 'af_cs_geocode', 'nonce' );
+
+		$address = isset( $_GET['address'] ) ? sanitize_text_field( wp_unslash( $_GET['address'] ) ) : '';
+		if ( ! $address ) {
+			wp_send_json_error( array( 'message' => 'missing address' ), 400 );
+		}
+
+		$response = wp_remote_get(
+			add_query_arg(
+				array(
+					'q'               => $address,
+					'format'          => 'json',
+					'limit'           => 1,
+					'accept-language' => 'es',
+				),
+				'https://nominatim.openstreetmap.org/search'
+			),
+			array(
+				'headers' => array(
+					'User-Agent' => 'ArriendoFacil/1.0 (Property Management System)',
+					'Referer'    => home_url(),
+				),
+				'timeout' => 6,
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			wp_send_json_error( array( 'message' => 'geocoding error' ), 502 );
+		}
+
+		$data = json_decode( wp_remote_retrieve_body( $response ), true );
+
+		if ( empty( $data ) || ! isset( $data[0]['lat'] ) ) {
+			wp_send_json_error( array( 'message' => 'not found' ), 404 );
+		}
+
+		wp_send_json_success( array(
+			'lat' => (float) $data[0]['lat'],
+			'lon' => (float) $data[0]['lon'],
+		) );
 	}
 
 	/**
